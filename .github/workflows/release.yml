@@ -1,0 +1,72 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    name: Build, attest, publish
+    needs: ci
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write          # create the release
+      id-token: write          # sign the attestation (Sigstore)
+      attestations: write
+      artifact-metadata: write
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Package
+        id: package
+        run: |
+          $version = '${{ github.ref_name }}'.TrimStart('v')
+          ./build/package.ps1 -Version $version -OutDir dist
+          $zip = Get-Item dist/*.zip
+          "zip=$($zip.FullName)" >> $env:GITHUB_OUTPUT
+          "sha=$((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          "name=$($zip.Name)" >> $env:GITHUB_OUTPUT
+
+      - name: Build provenance attestation
+        uses: actions/attest@v4
+        with:
+          subject-path: dist/*.zip
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          NAME: ${{ steps.package.outputs.name }}
+          SHA: ${{ steps.package.outputs.sha }}
+        run: |
+          $notes = @"
+          Needs Windows 10/11 x64 and the .NET 10 Desktop Runtime (install.ps1 offers to install it).
+
+          SHA-256 of ``$env:NAME``:
+
+          ``````
+          $env:SHA
+          ``````
+
+          Check before installing:
+
+          ``````powershell
+          (Get-FileHash .\$env:NAME -Algorithm SHA256).Hash
+          gh attestation verify .\$env:NAME --repo $env:GITHUB_REPOSITORY
+          ``````
+          "@
+          gh release create $env:TAG dist/*.zip dist/*.sha256 --title "Kill Switch for Happ $env:TAG" --notes $notes --verify-tag

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>ks</AssemblyName>
+    <RootNamespace>HappKillSwitch.Cli</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\HappKillSwitch\HappKillSwitch.csproj" />
+  </ItemGroup>
+</Project>

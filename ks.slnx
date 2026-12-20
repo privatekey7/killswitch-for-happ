@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/HappKillSwitch/HappKillSwitch.csproj" />
+    <Project Path="src/KillSwitchTray/KillSwitchTray.csproj" />
+    <Project Path="src/ks/ks.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/HappKillSwitch.Tests/HappKillSwitch.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,124 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_call' }}
+
+jobs:
+  secrets:
+    name: Secrets, configs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: 8.30.1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # gitleaks scans the whole history
+
+      - name: Secrets (gitleaks, whole history)
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          tarball="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSLO "$base/$tarball"
+          curl -fsSL "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt" | grep " $tarball\$" | sha256sum -c -
+          tar xzf "$tarball" gitleaks
+          ./gitleaks git . --no-banner --redact --exit-code 1
+
+      - name: JSON configs parse
+        run: |
+          git ls-files -z '*.json' | xargs -0 -n1 python3 -c \
+            'import json, sys; json.load(open(sys.argv[1], encoding="utf-8")); print("ok", sys.argv[1])'
+
+  windows:
+    name: ks.exe, PowerShell, WFP
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Format
+        run: dotnet format ks.slnx --verify-no-changes
+
+      - name: Build (warnings are errors)
+        run: dotnet build ks.slnx -c Release
+
+      - name: Unit tests
+        run: dotnet test ks.slnx -c Release --no-build
+
+      - name: Vulnerable packages
+        run: |
+          $out = dotnet list ks.slnx package --vulnerable --include-transitive 2>&1 | Out-String
+          $out
+          if ($out -match 'has the following vulnerable packages') { exit 1 }
+
+      # GitHub's Windows runners are administrators: the WFP code runs for real on a clean Windows.
+      # The test sublayer blocks only TEST-NET-3 203.0.113.77 and lives in a dynamic session.
+      - name: WFP self-test (admin)
+        run: ./src/ks/bin/Release/net10.0-windows/ks.exe wfp-selftest
+
+      - name: Pester (PowerShell 7)
+        run: |
+          if (-not (Get-Module -ListAvailable Pester | Where-Object Version -ge '5.5')) {
+            Install-Module Pester -MinimumVersion 5.5 -Force -Scope CurrentUser -SkipPublisherCheck
+          }
+          $c = New-PesterConfiguration
+          $c.Run.Path = 'tests/powershell'
+          $c.Run.Exit = $true
+          $c.Output.Verbosity = 'Normal'
+          Invoke-Pester -Configuration $c
+
+      # install.ps1 and the leak report run on the built-in Windows PowerShell 5.1.
+      - name: Pester (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+          if (-not (Get-Module -ListAvailable Pester | Where-Object Version -ge '5.5')) {
+            Install-PackageProvider NuGet -MinimumVersion 2.8.5.201 -Force -Scope CurrentUser | Out-Null
+            Install-Module Pester -MinimumVersion 5.5 -Force -Scope CurrentUser -SkipPublisherCheck
+          }
+          Import-Module Pester -MinimumVersion 5.5
+          $c = New-PesterConfiguration
+          $c.Run.Path = 'tests/powershell'
+          $c.Run.Exit = $true
+          $c.Output.Verbosity = 'Normal'
+          Invoke-Pester -Configuration $c
+
+      - name: PSScriptAnalyzer (errors and 5.1 incompatibilities fail, warnings shown)
+        run: |
+          if (-not (Get-Module -ListAvailable PSScriptAnalyzer)) {
+            Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+          }
+          $r = 'scripts', 'tests', 'build' | ForEach-Object { Invoke-ScriptAnalyzer -Path $_ -Recurse -Severity Warning, Error }
+          $r | Format-Table Severity, RuleName, ScriptName, Line -AutoSize | Out-String -Width 200
+          $profile51 = 'win-48_x64_10.0.17763.0_5.1.17763.316_x64_4.0.30319.42000_framework'
+          $compat = @{ Rules = @{
+              PSUseCompatibleSyntax   = @{ Enable = $true; TargetVersions = @('5.1') }
+              PSUseCompatibleCommands = @{ Enable = $true; TargetProfiles = @($profile51) }
+              PSUseCompatibleTypes    = @{ Enable = $true; TargetProfiles = @($profile51) }
+          } }
+          $c = @(Invoke-ScriptAnalyzer -Path scripts -Recurse -Settings $compat | Where-Object RuleName -like 'PSUseCompatible*')
+          $c | Format-Table RuleName, ScriptName, Line, Message -AutoSize -Wrap | Out-String -Width 200
+          $errors = @($r | Where-Object Severity -eq 'Error')
+          if ($errors -or $c) { "$($errors.Count) analyzer errors, $($c.Count) Windows PowerShell 5.1 incompatibilities"; exit 1 }
+
+      - name: Release archive builds
+        run: ./build/package.ps1

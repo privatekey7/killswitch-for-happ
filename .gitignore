@@ -1,3 +1,5 @@
 .tmp/
 bin/
 obj/
+TestResults/
+*.user
