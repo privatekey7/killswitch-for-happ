@@ -11,7 +11,8 @@
       chatgpt.com  chatgpt.com/cdn-cgi/trace: the same for OpenAI.
       dns          which resolver resolves for you (whoami.akamai.net) and whether
                    it passes your subnet on (EDNS Client Subnet, o-o.myaddr.l.google.com).
-      udp          STUN over a normal socket: UDP (WebRTC) must leave via the exit IP.
+      udp          STUN over a normal socket: UDP (WebRTC) must leave via the exit IP
+                   or not leave at all (closed UDP leaks nothing).
       bypass       TCP and UDP bound to the physical adapter and DNS to the router
                    must fail: this is what the kill switch guarantees.
       ipv6         no IPv6 past the tunnel.
@@ -42,8 +43,8 @@ param(
     [ValidatePattern('^[A-Z]{2}$')]
     [string[]]$BlockedCountry = @('RU', 'BY', 'CN', 'HK', 'MO', 'IR', 'KP', 'SY', 'CU'),
 
-    # UDP of this device is closed on the VPN server on purpose: no STUN answer is
-    # then the expected result, and any answer means the block is gone.
+    # UDP of this device is closed on the VPN server on purpose: any STUN answer then
+    # means the block is gone (FAIL). Without it a STUN answer from the exit IP is OK too.
     [switch]$UdpBlocked,
 
     # Also write the result objects to the pipeline.
@@ -233,7 +234,8 @@ function Get-UdpResult {
         if (-not $MappedIp) { return New-CheckResult -Check 'udp' -Status 'OK' -Detail 'blocked on purpose: WebRTC shows no IP, browser calls go over TCP' }
         return New-CheckResult -Check 'udp' -Status 'FAIL' -Detail "should be blocked, but UDP leaves as ${MappedIp}: WebRTC shows it; check the UDP block on your VPN server"
     }
-    if (-not $MappedIp) { return New-CheckResult -Check 'udp' -Status 'WARN' -Detail 'no STUN answer through the tunnel: WebRTC calls may fail (nothing leaks)' }
+    # Closed UDP leaks nothing: WebRTC has no address to show. Whether calls work is not this report's question.
+    if (-not $MappedIp) { return New-CheckResult -Check 'udp' -Status 'OK' -Detail 'UDP is closed: WebRTC shows no IP, browser calls go over TCP' }
     if ($ExitIp -and $MappedIp -ne $ExitIp) { return New-CheckResult -Check 'udp' -Status 'WARN' -Detail "UDP leaves as $MappedIp, TCP as $ExitIp" }
     New-CheckResult -Check 'udp' -Status 'OK' -Detail "UDP (WebRTC) leaves as $MappedIp"
 }

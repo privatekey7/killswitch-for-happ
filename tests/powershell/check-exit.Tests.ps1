@@ -160,8 +160,8 @@ Describe 'Get-UdpResult' {
         (Get-UdpResult -MappedIp '203.0.113.15' -ExitIp '198.51.100.58').Status | Should -Be 'WARN'
     }
 
-    It 'warns on no answer when UDP should work' {
-        (Get-UdpResult -MappedIp '' -ExitIp '203.0.113.20').Status | Should -Be 'WARN'
+    It 'passes on no answer: closed UDP leaks nothing' {
+        (Get-UdpResult -MappedIp '' -ExitIp '203.0.113.20').Status | Should -Be 'OK'
     }
 
     It 'passes on no answer when UDP is blocked on purpose' {
