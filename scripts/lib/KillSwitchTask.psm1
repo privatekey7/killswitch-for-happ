@@ -1,4 +1,4 @@
-# Paths, rights and the SYSTEM task of ks.exe; used by install.ps1.
+# Paths, rights and the SYSTEM task of ks.exe; used by configure.ps1, which Setup runs.
 
 Set-StrictMode -Version Latest
 
@@ -7,7 +7,8 @@ $KsInstallDir = Join-Path $env:ProgramFiles 'HappKillSwitch\killswitch'
 $KsExePath = Join-Path $KsInstallDir 'ks.exe'
 # The tray runs as the user; it elevates ks.exe from this folder for "turn off".
 $KsTrayExePath = Join-Path $KsInstallDir 'KillSwitchTray.exe'
-# Started at every user's logon. HKLM: a user cannot point it at another program.
+# Started at every user's logon when Setup's "start with Windows" box is on (Setup writes it).
+# HKLM: a user cannot point it at another program.
 $KsTrayRunKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run'
 $KsTrayRunName = 'Kill Switch for Happ tray'
 # Defaults of the leak report the tray opens; in the admin-only folder, so no user can change them.
@@ -84,7 +85,7 @@ function New-KsCheckSettingText {
     [OutputType([string])]
     param([ipaddress]$ExpectedIp, [switch]$UdpBlocked)
     $ip = if ($ExpectedIp) { $ExpectedIp.ToString() } else { '' }
-    "# Written by install.ps1.`r`n@{`r`n    ExpectedIp = '$ip'`r`n    UdpBlocked = `$$([bool]$UdpBlocked)`r`n}`r`n"
+    "# Written by Setup (configure.ps1).`r`n@{`r`n    ExpectedIp = '$ip'`r`n    UdpBlocked = `$$([bool]$UdpBlocked)`r`n}`r`n"
 }
 
 function Register-KsTask {
@@ -124,46 +125,6 @@ function Test-KsUserCanOnlyRun {
     $true
 }
 
-# Shared frameworks ks.exe and the tray run on (framework-dependent build, .NET 10).
-$KsRuntimes = @('Microsoft.NETCore.App', 'Microsoft.WindowsDesktop.App')
-$KsRuntimeMajor = 10
-$KsRuntimeWingetId = 'Microsoft.DotNet.DesktopRuntime.10'
-$KsRuntimeUrl = 'https://dotnet.microsoft.com/download/dotnet/10.0'
-
-function Get-KsDotNetRoot {
-    <#
-    .SYNOPSIS
-        Where the x64 .NET runtimes live: the installer's registry entry, else Program Files\dotnet.
-    #>
-    [CmdletBinding()]
-    [OutputType([string])]
-    param()
-    $key = 'HKLM:\SOFTWARE\dotnet\Setup\InstalledVersions\x64'
-    $entry = Get-ItemProperty -Path $key -Name InstallLocation -ErrorAction SilentlyContinue   # $null when absent
-    if ($entry -and $entry.InstallLocation -and (Test-Path -LiteralPath $entry.InstallLocation)) { return $entry.InstallLocation }
-    Join-Path $env:ProgramFiles 'dotnet'
-}
-
-function Get-KsMissingRuntime {
-    <#
-    .SYNOPSIS
-        Names of the .NET shared frameworks that have no version of the needed major under DotNetRoot.
-    #>
-    [CmdletBinding()]
-    [OutputType([string[]])]
-    param(
-        [string]$DotNetRoot = (Get-KsDotNetRoot),
-        [int]$Major = $KsRuntimeMajor
-    )
-    foreach ($name in $KsRuntimes) {
-        $dir = Join-Path $DotNetRoot "shared\$name"
-        $found = Get-ChildItem -LiteralPath $dir -Directory -ErrorAction SilentlyContinue |
-            Where-Object { $_.Name -match "^$Major\.\d+\.\d+" }
-        if (-not $found) { $name }
-    }
-}
-
 Export-ModuleMember -Variable KsInstallDir, KsExePath, KsTrayExePath, KsTrayRunKey, KsTrayRunName, KsCheckSettingsPath,
-    KsLogDir, KsTaskName, KsTaskArguments, KsTaskSddl, KsLogDirSddl, KsRuntimeWingetId, KsRuntimeUrl -Function New-KsTaskDefinition,
-    Register-KsTask, Get-KsTrayRunCommand, New-KsCheckSettingText, Test-KsUserCanOnlyRun, Get-KsDotNetRoot,
-    Get-KsMissingRuntime
+    KsLogDir, KsTaskName, KsTaskArguments, KsTaskSddl, KsLogDirSddl -Function New-KsTaskDefinition,
+    Register-KsTask, Get-KsTrayRunCommand, New-KsCheckSettingText, Test-KsUserCanOnlyRun

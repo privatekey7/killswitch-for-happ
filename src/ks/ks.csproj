@@ -4,6 +4,7 @@
     <AssemblyName>ks</AssemblyName>
     <RootNamespace>HappKillSwitch.Cli</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\HappKillSwitch\HappKillSwitch.csproj" />

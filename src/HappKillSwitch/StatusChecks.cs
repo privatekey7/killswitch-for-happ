@@ -3,7 +3,7 @@ using System.Net.Sockets;
 
 namespace HappKillSwitch;
 
-/// <summary>Where install.ps1 installs things. Same paths as lib\KillSwitchTask.psm1.</summary>
+/// <summary>Where Setup installs things. Same paths as lib\KillSwitchTask.psm1.</summary>
 public static class Installed
 {
     /// <summary>Admin-only folder: the tray elevates ks.exe from here, never from a user-writable copy.</summary>

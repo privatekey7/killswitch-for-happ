@@ -85,7 +85,7 @@ jobs:
           $c.Output.Verbosity = 'Normal'
           Invoke-Pester -Configuration $c
 
-      # install.ps1 and the leak report run on the built-in Windows PowerShell 5.1.
+      # configure.ps1 (run by Setup) and the leak report run on the built-in Windows PowerShell 5.1.
       - name: Pester (Windows PowerShell 5.1)
         shell: powershell
         run: |
@@ -120,5 +120,13 @@ jobs:
           $errors = @($r | Where-Object Severity -eq 'Error')
           if ($errors -or $c) { "$($errors.Count) analyzer errors, $($c.Count) Windows PowerShell 5.1 incompatibilities"; exit 1 }
 
-      - name: Release archive builds
+      - name: Inno Setup
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Get-Command ISCC.exe -ErrorAction SilentlyContinue) -and -not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+
+      - name: Setup builds
         run: ./build/package.ps1

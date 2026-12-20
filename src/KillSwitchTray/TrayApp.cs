@@ -225,7 +225,7 @@ internal sealed class TrayApp : ApplicationContext
             if (rc != 0)
             {
                 Log($"Enable: schtasks exit {rc}.");
-                Notify("Защита не включилась", $"Не запускается задача «{Installed.TaskName}». Нужна переустановка: install.ps1 от администратора.", ToolTipIcon.Error);
+                Notify("Защита не включилась", $"Не запускается задача «{Installed.TaskName}». Переустановите Kill Switch for Happ.", ToolTipIcon.Error);
                 return;
             }
 
@@ -313,7 +313,7 @@ internal sealed class TrayApp : ApplicationContext
     {
         if (!File.Exists(Installed.CheckExitScript))
         {
-            Notify("Проверка не установлена", "Нет check-exit.ps1: нужна переустановка: install.ps1 от администратора.", ToolTipIcon.Error);
+            Notify("Проверка не установлена", "Нет check-exit.ps1. Переустановите Kill Switch for Happ.", ToolTipIcon.Error);
             return;
         }
 

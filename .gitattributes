@@ -12,3 +12,6 @@
 *.yml text eol=lf
 *.md text eol=lf
 *.cmd text eol=crlf
+*.iss text eol=crlf
+*.py text eol=lf
+*.ico binary

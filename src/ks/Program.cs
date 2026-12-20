@@ -48,7 +48,7 @@ catch (Exception e) when (e is UnauthorizedAccessException or HappKillSwitch.Wfp
 }
 
 // The SYSTEM task runs without a console: everything also goes to the log in ProgramData.
-// No log folder (not installed by install.ps1) means console only: the folder must not be created
+// No log folder (not installed by Setup) means console only: the folder must not be created
 // here with default ProgramData rights, where a user could plant a link in place of the file.
 static async Task<int> BootEnableAsync()
 {

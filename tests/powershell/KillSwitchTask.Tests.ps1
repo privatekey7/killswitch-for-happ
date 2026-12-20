@@ -101,34 +101,3 @@ Describe 'Task definition' {
         $def.Settings.StopIfGoingOnBatteries | Should -BeFalse
     }
 }
-
-Describe '.NET runtime check' {
-    BeforeEach {
-        $root = Join-Path $TestDrive ([guid]::NewGuid())
-        function New-Framework([string]$Name, [string]$Version) {
-            $null = New-Item -ItemType Directory -Force (Join-Path $root "shared\$Name\$Version")
-        }
-    }
-
-    It 'finds nothing missing when both frameworks of .NET 10 are there' {
-        New-Framework 'Microsoft.NETCore.App' '10.0.1'
-        New-Framework 'Microsoft.WindowsDesktop.App' '10.0.1'
-        @(Get-KsMissingRuntime -DotNetRoot $root) | Should -HaveCount 0
-    }
-
-    It 'names the desktop framework when only the base runtime is there' {
-        New-Framework 'Microsoft.NETCore.App' '10.0.1'
-        Get-KsMissingRuntime -DotNetRoot $root | Should -Be 'Microsoft.WindowsDesktop.App'
-    }
-
-    It 'does not take another major version for .NET 10' {
-        New-Framework 'Microsoft.NETCore.App' '9.0.4'
-        New-Framework 'Microsoft.NETCore.App' '100.0.0'
-        New-Framework 'Microsoft.WindowsDesktop.App' '8.0.11'
-        Get-KsMissingRuntime -DotNetRoot $root | Should -Be @('Microsoft.NETCore.App', 'Microsoft.WindowsDesktop.App')
-    }
-
-    It 'reports both when there is no .NET at all' {
-        Get-KsMissingRuntime -DotNetRoot (Join-Path $TestDrive 'nowhere') | Should -HaveCount 2
-    }
-}

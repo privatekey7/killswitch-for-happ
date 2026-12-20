@@ -501,7 +501,7 @@ function Test-GlobalIpv6 {
 function Import-CheckSetting {
     <#
     .SYNOPSIS
-        Settings install.ps1 writes next to the installed script (check-exit.settings.psd1): ExpectedIp, UdpBlocked.
+        Settings Setup writes next to the installed script (check-exit.settings.psd1): ExpectedIp, UdpBlocked.
         No file, no settings. Only known keys are taken; a data file runs no code.
     #>
     [CmdletBinding()]
@@ -530,7 +530,7 @@ if ($MyInvocation.InvocationName -eq '.') { return }
 
 # ---------- main ----------
 
-# Defaults of this PC (written by install.ps1); a parameter given on the command line wins.
+# Defaults of this PC (written by Setup); a parameter given on the command line wins.
 $installed = Import-CheckSetting -Path (Join-Path $PSScriptRoot 'check-exit.settings.psd1')
 if ($installed.ContainsKey('ExpectedIp') -and -not $PSBoundParameters.ContainsKey('ExpectedIp')) { $ExpectedIp = $installed.ExpectedIp }
 if ($installed.ContainsKey('UdpBlocked') -and -not $PSBoundParameters.ContainsKey('UdpBlocked')) { $UdpBlocked = [switch]$installed.UdpBlocked }

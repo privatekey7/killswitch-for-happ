@@ -31,22 +31,29 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Inno Setup
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Get-Command ISCC.exe -ErrorAction SilentlyContinue) -and -not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+
       - name: Package
         id: package
         run: |
           $version = '${{ github.ref_name }}'.TrimStart('v')
           ./build/package.ps1 -Version $version -OutDir dist
-          $zip = Get-Item dist/*.zip
-          "zip=$($zip.FullName)" >> $env:GITHUB_OUTPUT
-          "sha=$((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_OUTPUT
-          "name=$($zip.Name)" >> $env:GITHUB_OUTPUT
+          $setup = Get-Item dist/*.exe
+          "sha=$((Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          "name=$($setup.Name)" >> $env:GITHUB_OUTPUT
 
       # Attestations need a public repository on the free plan: a private one publishes without it.
       - name: Build provenance attestation
         if: ${{ !github.event.repository.private }}
         uses: actions/attest@v4
         with:
-          subject-path: dist/*.zip
+          subject-path: dist/*.exe
 
       - name: Publish release
         env:
@@ -57,8 +64,10 @@ jobs:
           PRIVATE: ${{ github.event.repository.private }}
         run: |
           $notes = @"
-          Unpack the archive and double-click ``install.cmd`` (``uninstall.cmd`` removes everything).
-          Needs Windows 10/11 x64 and the .NET 10 Desktop Runtime (the installer offers to install it).
+          Download ``$env:NAME`` and run it. Windows 10/11 x64 and Happ; nothing else to install.
+          Remove it in Settings, Apps, like any other program.
+
+          The installer is not signed yet: if Windows says it protected your PC, click More info, then Run anyway.
 
           SHA-256 of ``$env:NAME``:
 
@@ -75,4 +84,4 @@ jobs:
           if ($env:PRIVATE -ne 'true') {
               $notes += "`n`nBuilt by GitHub Actions from this tag: ``gh attestation verify .\$env:NAME --repo $env:GITHUB_REPOSITORY``"
           }
-          gh release create $env:TAG dist/*.zip dist/*.sha256 --title "Kill Switch for Happ $env:TAG" --notes $notes --verify-tag
+          gh release create $env:TAG dist/*.exe dist/*.sha256 --title "Kill Switch for Happ $env:TAG" --notes $notes --verify-tag

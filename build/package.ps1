@@ -1,11 +1,13 @@
 ﻿#Requires -Version 7.0
 <#
 .SYNOPSIS
-    Builds the release archive: ks.exe, the tray and the scripts, ready for install.cmd (install.ps1).
+    Builds Setup: KillSwitchForHapp-Setup-<version>.exe and its .sha256.
 
 .DESCRIPTION
-    Framework-dependent single-file build for win-x64: the PC needs the .NET 10 Desktop Runtime.
-    Writes KillSwitchForHapp-<version>-win-x64.zip and its .sha256 into OutDir.
+    ks.exe and the tray are published self-contained into one folder: .NET goes inside, the PC needs
+    nothing installed, and both programs share one copy of the runtime. Next to them go the scripts
+    Setup runs (configure.ps1) and the tray opens (check-exit.ps1). Inno Setup 6 packs the folder;
+    found on PATH, in its default folders or in $env:ISCC.
     The release workflow runs this script; it also works locally.
 
 .EXAMPLE
@@ -22,30 +24,49 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$root = Resolve-Path (Join-Path $PSScriptRoot '..')
-$name = "KillSwitchForHapp-$Version-win-x64"
-$stage = Join-Path $OutDir $name
-$zip = Join-Path $OutDir "$name.zip"
+function Find-Iscc {
+    $candidates = @(
+        $env:ISCC
+        (Get-Command ISCC.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
+        (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe')
+        (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe')
+        (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe')
+    )
+    $found = $candidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+    if (-not $found) { throw 'Inno Setup 6 not found: install it (winget install JRSoftware.InnoSetup) or set $env:ISCC.' }
+    $found
+}
 
-Remove-Item $stage, $zip, "$zip.sha256" -Recurse -Force -ErrorAction SilentlyContinue
-$null = New-Item -ItemType Directory -Force $stage
+$root = Resolve-Path (Join-Path $PSScriptRoot '..')
+$null = New-Item -ItemType Directory -Force $OutDir
+$OutDir = Resolve-Path $OutDir
+$stage = Join-Path $OutDir 'app'
+$setup = Join-Path $OutDir "KillSwitchForHapp-Setup-$Version.exe"
+
+Remove-Item $stage, $setup, "$setup.sha256" -Recurse -Force -ErrorAction SilentlyContinue
+$null = New-Item -ItemType Directory $stage
 
 foreach ($project in 'ks', 'KillSwitchTray') {
-    dotnet publish (Join-Path $root "src/$project/$project.csproj") -c Release -r win-x64 --self-contained false `
-        -p:PublishSingleFile=true -p:DebugType=none -p:Version=$Version -o $stage -nologo
+    dotnet publish (Join-Path $root "src/$project/$project.csproj") -c Release -r win-x64 --self-contained true `
+        -p:PublishSingleFile=false -p:DebugType=none -p:Version=$Version -o $stage -nologo
     if ($LASTEXITCODE -ne 0) { throw "Build of $project failed." }
 }
 
 $scripts = Join-Path $root 'scripts'
-Copy-Item (Join-Path $scripts '*.ps1'), (Join-Path $scripts '*.cmd') $stage
-Copy-Item (Join-Path $scripts 'lib'), (Join-Path $scripts 'chrome-runet') $stage -Recurse
+Copy-Item (Join-Path $scripts 'configure.ps1'), (Join-Path $scripts 'check-exit.ps1') $stage
+$null = New-Item -ItemType Directory (Join-Path $stage 'lib')
+Copy-Item (Join-Path $scripts 'lib\KillSwitchTask.psm1'), (Join-Path $scripts 'lib\PhysicalPath.psm1') (Join-Path $stage 'lib')
 Copy-Item (Join-Path $root 'LICENSE') $stage
 
-$unexpected = @(Get-ChildItem $stage -File | Where-Object Extension -notin '.exe', '.ps1', '.cmd', '' | Select-Object -ExpandProperty Name)
-if ($unexpected) { throw "Unexpected files in the archive: $($unexpected -join ', ')" }
+$required = 'ks.exe', 'KillSwitchTray.exe', 'configure.ps1', 'check-exit.ps1', 'lib\KillSwitchTask.psm1', 'lib\PhysicalPath.psm1'
+$missing = @($required | Where-Object { -not (Test-Path (Join-Path $stage $_)) })
+if ($missing) { throw "Missing in the build: $($missing -join ', ')" }
 
-Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
-$hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-"$hash  $name.zip" | Set-Content "$zip.sha256" -NoNewline -Encoding ascii
-Write-Host "$zip"
-Write-Host "SHA-256: $hash"
+$iscc = Find-Iscc
+& $iscc /Q "/DAppVersion=$Version" "/DAppFiles=$stage" "/DOutputDir=$OutDir" (Join-Path $root 'build\setup.iss')
+if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed (exit $LASTEXITCODE)." }
+
+$hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+"$hash  $(Split-Path $setup -Leaf)" | Set-Content "$setup.sha256" -NoNewline -Encoding ascii
+Write-Host $setup
+Write-Host ("{0:N1} MB, SHA-256: {1}" -f ((Get-Item $setup).Length / 1MB), $hash)

@@ -5,6 +5,7 @@
     <AssemblyName>KillSwitchTray</AssemblyName>
     <RootNamespace>HappKillSwitch.Tray</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <!-- LibraryImport (DestroyIcon) generates unsafe marshalling code. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
