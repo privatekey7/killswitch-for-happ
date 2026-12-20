@@ -1,7 +1,7 @@
-#Requires -Version 7.0
+﻿#Requires -Version 7.0
 <#
 .SYNOPSIS
-    Builds the release archive: ks.exe, the tray and the scripts, ready for install.ps1.
+    Builds the release archive: ks.exe, the tray and the scripts, ready for install.cmd (install.ps1).
 
 .DESCRIPTION
     Framework-dependent single-file build for win-x64: the PC needs the .NET 10 Desktop Runtime.
@@ -37,11 +37,11 @@ foreach ($project in 'ks', 'KillSwitchTray') {
 }
 
 $scripts = Join-Path $root 'scripts'
-Copy-Item (Join-Path $scripts '*.ps1') $stage
+Copy-Item (Join-Path $scripts '*.ps1'), (Join-Path $scripts '*.cmd') $stage
 Copy-Item (Join-Path $scripts 'lib'), (Join-Path $scripts 'chrome-runet') $stage -Recurse
 Copy-Item (Join-Path $root 'LICENSE') $stage
 
-$unexpected = @(Get-ChildItem $stage -File | Where-Object Extension -notin '.exe', '.ps1', '' | Select-Object -ExpandProperty Name)
+$unexpected = @(Get-ChildItem $stage -File | Where-Object Extension -notin '.exe', '.ps1', '.cmd', '' | Select-Object -ExpandProperty Name)
 if ($unexpected) { throw "Unexpected files in the archive: $($unexpected -join ', ')" }
 
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip

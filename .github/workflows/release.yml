@@ -41,7 +41,9 @@ jobs:
           "sha=$((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_OUTPUT
           "name=$($zip.Name)" >> $env:GITHUB_OUTPUT
 
+      # Attestations need a public repository on the free plan: a private one publishes without it.
       - name: Build provenance attestation
+        if: ${{ !github.event.repository.private }}
         uses: actions/attest@v4
         with:
           subject-path: dist/*.zip
@@ -52,9 +54,11 @@ jobs:
           TAG: ${{ github.ref_name }}
           NAME: ${{ steps.package.outputs.name }}
           SHA: ${{ steps.package.outputs.sha }}
+          PRIVATE: ${{ github.event.repository.private }}
         run: |
           $notes = @"
-          Needs Windows 10/11 x64 and the .NET 10 Desktop Runtime (install.ps1 offers to install it).
+          Unpack the archive and double-click ``install.cmd`` (``uninstall.cmd`` removes everything).
+          Needs Windows 10/11 x64 and the .NET 10 Desktop Runtime (the installer offers to install it).
 
           SHA-256 of ``$env:NAME``:
 
@@ -66,7 +70,9 @@ jobs:
 
           ``````powershell
           (Get-FileHash .\$env:NAME -Algorithm SHA256).Hash
-          gh attestation verify .\$env:NAME --repo $env:GITHUB_REPOSITORY
           ``````
           "@
+          if ($env:PRIVATE -ne 'true') {
+              $notes += "`n`nBuilt by GitHub Actions from this tag: ``gh attestation verify .\$env:NAME --repo $env:GITHUB_REPOSITORY``"
+          }
           gh release create $env:TAG dist/*.zip dist/*.sha256 --title "Kill Switch for Happ $env:TAG" --notes $notes --verify-tag
