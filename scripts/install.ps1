@@ -182,11 +182,12 @@ function Invoke-Install {
     $result = Wait-KsTask $since
     if (Test-Path $LogPath) { Get-Content $LogPath -Tail 20 | ForEach-Object { Write-Host "  $_" } }
     $color = if ($result -eq 0) { 'Green' } else { 'Yellow' }
-    Write-Host "Task result: $result (0 OK, 1 unproven, 2 failure)" -ForegroundColor $color
+    $meaning = switch ($result) { 0 { 'OK' } 1 { 'not proven, see the log above' } default { 'failure, see the log above' } }
+    Write-Host "Task result: $result ($meaning)" -ForegroundColor $color
 
     Start-KsTrayAsUser
     Write-Host 'Tray started: a shield icon near the clock.'
-    Write-Host "To get the internet back without Happ: '$KsExePath' remove (as Administrator), or .\install.ps1 Uninstall."
+    Write-Host "To get the internet back without Happ: '$KsExePath' remove (as Administrator), or double-click uninstall.cmd."
 }
 
 function Invoke-Uninstall {
