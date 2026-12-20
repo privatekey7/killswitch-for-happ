@@ -51,6 +51,8 @@ SolidCompression=yes
 CloseApplications=no
 RestartApplications=no
 SetupLogging=yes
+; Only the uninstaller touches a per-user area (the tray log); under another admin account it misses harmlessly.
+UsedUserAreasWarning=no
 
 [Languages]
 Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
@@ -104,6 +106,8 @@ Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Kill Switch for Happ"
 [UninstallDelete]
 Type: files; Name: "{app}\killswitch\check-exit.settings.psd1"
 Type: filesandordirs; Name: "{commonappdata}\HappKillSwitch"
+; The tray log of the user who uninstalls; other accounts keep theirs (a few KB).
+Type: filesandordirs; Name: "{localappdata}\HappKillSwitch"
 
 [Code]
 const
