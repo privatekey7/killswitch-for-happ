@@ -182,8 +182,9 @@ internal sealed class TrayApp : ApplicationContext
         SetLine(runetLine, TrayText.RunetLine(s.Runet));
         if (!busy)
         {
+            // Unknown (no network) shows both: the filters may still hold, and pausing must stay one click away.
             enableItem.Visible = s.Protection != Protection.On;
-            disableItem.Visible = s.Protection == Protection.On;
+            disableItem.Visible = s.Protection != Protection.Off;
         }
     }
 
