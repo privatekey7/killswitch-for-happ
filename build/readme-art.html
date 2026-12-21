@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<!--
+  README banner and GitHub social preview, rendered to PNG by build/readme-art.ps1 (headless Chrome).
+  ?theme=light|dark&layout=banner|social
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    --bg1: #f6faf7; --bg2: #e8f3ec; --ink: #0d1a12; --sub: #4c6b58;
+    --r1a: #bfeccd; --r1b: #2fbf62; --r2a: #8fe0aa; --r2b: #128a3e; --glow: rgba(30, 164, 74, .25);
+  }
+  .dark {
+    --bg1: #040b07; --bg2: #0a1d12; --ink: #ffffff; --sub: #8fb9a0;
+    --r1a: #0f3a22; --r1b: #1ea44a; --r2a: #1a5c35; --r2b: #3ddc78; --glow: rgba(61, 220, 120, .35);
+  }
+  html, body { margin: 0; }
+  body {
+    width: var(--w); height: var(--h); overflow: hidden; position: relative;
+    background: radial-gradient(120% 140% at 20% 40%, var(--bg1) 0%, var(--bg2) 100%);
+    font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  }
+  svg.waves { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .brand { position: absolute; display: flex; align-items: center; }
+  .shield { filter: drop-shadow(0 18px 28px var(--glow)); }
+  .text { display: flex; flex-direction: column; }
+  .title { color: var(--ink); font-weight: 700; letter-spacing: -0.02em; line-height: 1; white-space: nowrap; }
+  .title span { font-weight: 300; }
+  .tag { color: var(--sub); font-weight: 600; letter-spacing: .32em; text-transform: uppercase; white-space: nowrap; }
+  .banner .brand { left: 190px; top: 50%; transform: translateY(-50%); gap: 44px; }
+  .banner .shield { width: 210px; height: 210px; }
+  .banner .title { font-size: 92px; }
+  .banner .tag { font-size: 25px; margin-top: 26px; margin-left: 4px; }
+  .social .brand { left: 50%; top: 50%; transform: translate(-50%, -50%); flex-direction: column; gap: 40px; text-align: center; }
+  .social .shield { width: 230px; height: 230px; }
+  .social .text { align-items: center; }
+  .social .title { font-size: 96px; }
+  .social .tag { font-size: 26px; margin-top: 26px; }
+</style>
+</head>
+<body>
+<svg class="waves" viewBox="0 0 1376 460" preserveAspectRatio="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="r1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="var(--r1a)" stop-opacity="0"/>
+      <stop offset=".55" stop-color="var(--r1a)"/>
+      <stop offset="1" stop-color="var(--r1b)"/>
+    </linearGradient>
+    <linearGradient id="r2" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="var(--r2a)" stop-opacity="0"/>
+      <stop offset=".6" stop-color="var(--r2a)"/>
+      <stop offset="1" stop-color="var(--r2b)"/>
+    </linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="2"/></filter>
+  </defs>
+  <path d="M760 470 C 980 420, 1060 250, 1180 140 S 1340 -10, 1400 -20 L 1400 470 Z" fill="url(#r1)" opacity=".9"/>
+  <path d="M900 470 C 1060 440, 1150 330, 1230 250 S 1350 120, 1400 90 L 1400 470 Z" fill="url(#r2)" opacity=".85"/>
+  <path d="M1010 470 C 1130 455, 1220 390, 1290 330 S 1370 250, 1400 230 L 1400 470 Z" fill="url(#r1)" opacity=".8"/>
+  <path d="M700 470 C 950 400, 1040 230, 1170 120 S 1330 -20, 1400 -30" fill="none" stroke="var(--r2b)" stroke-opacity=".35" stroke-width="2" filter="url(#soft)"/>
+  <path d="M860 470 C 1040 430, 1130 310, 1215 230 S 1345 100, 1400 70" fill="none" stroke="var(--r1b)" stroke-opacity=".3" stroke-width="2" filter="url(#soft)"/>
+</svg>
+
+<div class="brand">
+  <svg class="shield" viewBox="0 0 100 100" aria-hidden="true">
+    <defs>
+      <linearGradient id="sf" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#3fd677"/>
+        <stop offset="1" stop-color="#0f7f37"/>
+      </linearGradient>
+      <linearGradient id="gloss" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#ffffff" stop-opacity=".45"/>
+        <stop offset=".5" stop-color="#ffffff" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <!-- Same outline as TrayIcons.cs and assets/app.ico. -->
+    <path id="sh" d="M50 3 L92 18 L92 45 C92 72 72 88 50 97 C28 88 8 72 8 45 L8 18 Z" fill="url(#sf)"/>
+    <path d="M50 3 L92 18 L92 45 C92 50 91 54 90 58 L10 30 L8 18 Z" fill="url(#gloss)"/>
+    <path d="M50 7 L88 20.5 L88 45 C88 69.5 70 84 50 92.5 C30 84 12 69.5 12 45 L12 20.5 Z" fill="none" stroke="#ffffff" stroke-opacity=".28" stroke-width="1.2"/>
+    <path d="M30 50 L45 65 L72 36" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <div class="text">
+    <div class="title">Kill Switch <span>for Happ</span></div>
+    <div class="tag">VPN drops. Your IP doesn't.</div>
+  </div>
+</div>
+
+<script>
+  const q = new URLSearchParams(location.search);
+  const social = q.get('layout') === 'social';
+  document.body.classList.add(social ? 'social' : 'banner');
+  if (q.get('theme') === 'dark') document.body.classList.add('dark');
+  document.body.style.setProperty('--w', social ? '1280px' : '1376px');
+  document.body.style.setProperty('--h', social ? '640px' : '460px');
+</script>
+</body>
+</html>
