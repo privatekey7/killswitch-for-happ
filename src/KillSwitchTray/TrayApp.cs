@@ -23,7 +23,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly ToolStripMenuItem runetLine = new() { Enabled = false };
     private readonly ToolStripMenuItem enableItem = new("Включить защиту");
     private readonly ToolStripMenuItem disableItem = new("Выключить защиту до перезагрузки…");
-    private readonly ToolStripMenuItem runetItem = new("Проверить «Окно в Рунет»");
+    private readonly ToolStripMenuItem runetItem = new("Открыть «Окно в Рунет»");
     private readonly Font bold;
     private readonly Bitmap shield;
     private readonly TrayIcons icons = new();
@@ -56,7 +56,7 @@ internal sealed class TrayApp : ApplicationContext
         disableItem.Image = shield;
         enableItem.Click += (_, _) => Run(EnableAsync);
         disableItem.Click += (_, _) => Run(DisableAsync);
-        runetItem.Click += (_, _) => Run(CheckRunetAsync);
+        runetItem.Click += (_, _) => Run(OpenRunetAsync);
         menu.Items.AddRange(new ToolStripItem[]
         {
             headline, exitLine, runetLine,
@@ -301,16 +301,24 @@ internal sealed class TrayApp : ApplicationContext
         }
     }
 
-    private async Task CheckRunetAsync()
+    private async Task OpenRunetAsync()
     {
+        if (!RunetLauncher.Open())
+        {
+            Notify("Окно в Рунет", RunetLauncher.NoBrowser, ToolTipIcon.Warning);
+            return;
+        }
+
         runet = await checks.RunetAsync().ConfigureAwait(true);
         if (last is not null)
         {
             Render(last with { Runet = runet });
         }
 
-        Notify("Окно в Рунет", TrayText.RunetLine(runet) ?? "Не установлено на этом ПК.",
-            runet.State == RunetState.Works ? ToolTipIcon.Info : ToolTipIcon.Warning);
+        if (runet.State != RunetState.Works)
+        {
+            Notify("Окно в Рунет", TrayText.RunetLine(runet) ?? "Не установлено на этом ПК.", ToolTipIcon.Warning);
+        }
     }
 
     private void OpenLeakReport()

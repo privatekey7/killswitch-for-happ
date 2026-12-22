@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   secrets:
-    name: Secrets, configs
+    name: Secrets
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -34,11 +34,6 @@ jobs:
           curl -fsSL "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt" | grep " $tarball\$" | sha256sum -c -
           tar xzf "$tarball" gitleaks
           ./gitleaks git . --no-banner --redact --exit-code 1
-
-      - name: JSON configs parse
-        run: |
-          git ls-files -z '*.json' | xargs -0 -n1 python3 -c \
-            'import json, sys; json.load(open(sys.argv[1], encoding="utf-8")); print("ok", sys.argv[1])'
 
   windows:
     name: ks.exe, PowerShell, WFP

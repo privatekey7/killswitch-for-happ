@@ -17,6 +17,10 @@ $KsLogDir = Join-Path $env:ProgramData 'HappKillSwitch'
 $KsTaskName = 'Kill Switch for Happ'
 # Fixed: the task takes no input from whoever runs it.
 $KsTaskArguments = 'enable --boot'
+# The optional Runet window: its proxy, Happ's xray under our name, and the task that keeps it running.
+$KsRunetDir = Join-Path $env:ProgramFiles 'HappKillSwitch\runet'
+$KsRunetTaskName = 'Kill Switch for Happ Runet proxy'
+$KsRunetTaskArguments = 'runet-proxy'
 
 # Task: SYSTEM and Administrators full, signed-in users may only read and run it (GR GX), not change it.
 # P: rights are not inherited from the Tasks folder.
@@ -38,10 +42,16 @@ function New-KsTaskDefinition {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]$Service,
-        [string]$ExePath = $KsExePath
+        [string]$ExePath = $KsExePath,
+        # The Runet window proxy instead: runs all the time and is restarted if it fails.
+        [switch]$Runet
     )
     $def = $Service.NewTask(0)
-    $def.RegistrationInfo.Description = 'Turns the Kill Switch for Happ on at startup and logon; the tray runs it on demand.'
+    $def.RegistrationInfo.Description = if ($Runet) {
+        'Runs the proxy of the Runet window (home IP, past the VPN) of Kill Switch for Happ.'
+    } else {
+        'Turns the Kill Switch for Happ on at startup and logon; the tray runs it on demand.'
+    }
     $def.RegistrationInfo.Author = 'Kill Switch for Happ'
 
     $def.Principal.UserId = 'S-1-5-18'   # SYSTEM
@@ -53,7 +63,13 @@ function New-KsTaskDefinition {
 
     $s = $def.Settings
     $s.MultipleInstances = 2             # TASK_INSTANCES_IGNORE_NEW
-    $s.ExecutionTimeLimit = 'PT10M'      # waits up to 5 min for the tunnel
+    if ($Runet) {
+        $s.ExecutionTimeLimit = 'PT0S'   # no limit
+        $s.RestartInterval = 'PT1M'
+        $s.RestartCount = 999
+    } else {
+        $s.ExecutionTimeLimit = 'PT10M'  # waits up to 5 min for the tunnel
+    }
     $s.DisallowStartIfOnBatteries = $false
     $s.StopIfGoingOnBatteries = $false
     $s.StartWhenAvailable = $true
@@ -61,7 +77,7 @@ function New-KsTaskDefinition {
 
     $action = $def.Actions.Create(0)     # TASK_ACTION_EXEC
     $action.Path = $ExePath
-    $action.Arguments = $KsTaskArguments
+    $action.Arguments = if ($Runet) { $KsRunetTaskArguments } else { $KsTaskArguments }
     $def
 }
 
@@ -94,13 +110,14 @@ function Register-KsTask {
         Creates or replaces the task with the security descriptor that lets users run it.
     #>
     [CmdletBinding(SupportsShouldProcess)]
-    param()
+    param([switch]$Runet)
+    $name = if ($Runet) { $KsRunetTaskName } else { $KsTaskName }
     $service = New-Object -ComObject 'Schedule.Service'
     $service.Connect()
-    $def = New-KsTaskDefinition -Service $service
-    if ($PSCmdlet.ShouldProcess($KsTaskName, 'Register task')) {
+    $def = New-KsTaskDefinition -Service $service -Runet:$Runet
+    if ($PSCmdlet.ShouldProcess($name, 'Register task')) {
         # 6 = TASK_CREATE_OR_UPDATE, 5 = TASK_LOGON_SERVICE_ACCOUNT
-        $null = $service.GetFolder('\').RegisterTaskDefinition($KsTaskName, $def, 6, 'SYSTEM', $null, 5, $KsTaskSddl)
+        $null = $service.GetFolder('\').RegisterTaskDefinition($name, $def, 6, 'SYSTEM', $null, 5, $KsTaskSddl)
     }
 }
 
@@ -126,5 +143,5 @@ function Test-KsUserCanOnlyRun {
 }
 
 Export-ModuleMember -Variable KsInstallDir, KsExePath, KsTrayExePath, KsTrayRunKey, KsTrayRunName, KsCheckSettingsPath,
-    KsLogDir, KsTaskName, KsTaskArguments, KsTaskSddl, KsLogDirSddl -Function New-KsTaskDefinition,
+    KsLogDir, KsTaskName, KsTaskArguments, KsRunetDir, KsRunetTaskName, KsTaskSddl, KsLogDirSddl -Function New-KsTaskDefinition,
     Register-KsTask, Get-KsTrayRunCommand, New-KsCheckSettingText, Test-KsUserCanOnlyRun

@@ -101,3 +101,26 @@ Describe 'Task definition' {
         $def.Settings.StopIfGoingOnBatteries | Should -BeFalse
     }
 }
+
+Describe 'Runet proxy task' {
+    BeforeAll {
+        $service = New-Object -ComObject 'Schedule.Service'
+        $service.Connect()
+        $def = New-KsTaskDefinition -Service $service -ExePath 'C:\Program Files\HappKillSwitch\killswitch\ks.exe' -Runet
+    }
+
+    It 'runs only the proxy command' {
+        $actions = @($def.Actions)
+        $actions | Should -HaveCount 1
+        $actions[0].Arguments | Should -Be 'runet-proxy'
+    }
+
+    It 'runs without a time limit and restarts after a failure' {
+        $def.Settings.ExecutionTimeLimit | Should -Be 'PT0S'
+        $def.Settings.RestartCount | Should -BeGreaterThan 0
+    }
+
+    It 'keeps the proxy next to the program folder, where users cannot write' {
+        $KsRunetDir | Should -Be (Join-Path $env:ProgramFiles 'HappKillSwitch\runet')
+    }
+}

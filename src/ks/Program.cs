@@ -9,6 +9,8 @@ const string Usage = """
       ks enable --boot           at startup: install without waiting for Happ, self-test later, never remove
       ks disable                 pause until reboot or enable: block filters stay, a reboot protects at once (admin)
       ks remove                  remove all filters for good, also after reboot (admin)
+      ks runet-install           copy the Runet window proxy from Happ; enable then lets it out (admin)
+      ks runet-proxy             run that proxy on the adapter with the internet (the task runs it)
       ks check                   direct traffic past the tunnel must be refused (no admin)
       ks leak-watch [seconds]    hammer the direct path; run it while enabling (no admin)
       ks wfp-selftest [replaces] prove the WFP code on a test sublayer for 203.0.113.77 only (admin)
@@ -22,6 +24,11 @@ if (args is ["enable", "--boot"])
     return await BootEnableAsync();
 }
 
+if (args is ["runet-proxy"])
+{
+    return await RunetProxyAsync();
+}
+
 var ks = new KillSwitchApp(Console.Out);
 try
 {
@@ -32,6 +39,7 @@ try
         ["enable"] => await ks.EnableAsync(boot: false),
         ["disable"] => ks.Disable(),
         ["remove"] => Remove(),
+        ["runet-install"] => RunetInstall(),
         ["check"] => await ks.CheckBypassAsync(),
         ["leak-watch"] => await ks.LeakWatchAsync(TimeSpan.FromSeconds(30), 4),
         ["leak-watch", var s] when int.TryParse(s, out int sec) && sec > 0 => await ks.LeakWatchAsync(TimeSpan.FromSeconds(sec), 4),
@@ -41,7 +49,7 @@ try
         _ => Help(),
     };
 }
-catch (Exception e) when (e is UnauthorizedAccessException or HappKillSwitch.WfpException or DirectoryNotFoundException)
+catch (Exception e) when (e is UnauthorizedAccessException or HappKillSwitch.WfpException or IOException)
 {
     Console.Error.WriteLine(e.Message);
     return 2;
@@ -68,6 +76,41 @@ static async Task<int> BootEnableAsync()
         log.WriteLine($"FAILED: {e}");
         return 2;
     }
+}
+
+// Its own log: killswitch.log is held open by 'enable --boot' at the same moment, at startup.
+static async Task<int> RunetProxyAsync()
+{
+    string path = Path.Combine(Path.GetDirectoryName(HappKillSwitch.LogFile.DefaultPath)!, "runet.log");
+    using TextWriter log = Directory.Exists(Path.GetDirectoryName(path)) ? HappKillSwitch.LogFile.OpenAppend(path) : TextWriter.Null;
+    try
+    {
+        try
+        {
+            HappKillSwitch.RunetProxyHost.InstallExe();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException && File.Exists(HappKillSwitch.Programs.RunetProxy))
+        {
+            log.WriteLine($"Keeping the present proxy: {e.Message}");
+        }
+
+        string config = Path.Combine(Path.GetDirectoryName(HappKillSwitch.Programs.RunetProxy)!, "config.json");
+        using var host = new HappKillSwitch.RunetProxyHost(HappKillSwitch.Programs.RunetProxy, config,
+            HappKillSwitch.Installed.RunetProxyPort, HappKillSwitch.RunetConfig.CurrentAdapter, log);
+        await host.RunAsync(CancellationToken.None);
+        return 0;
+    }
+    catch (Exception e)
+    {
+        log.WriteLine($"FAILED: {e}");
+        return 2;
+    }
+}
+
+int RunetInstall()
+{
+    HappKillSwitch.RunetProxyHost.InstallExe();
+    return 0;
 }
 
 int Plan()

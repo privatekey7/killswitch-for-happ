@@ -61,6 +61,10 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 [CustomMessages]
 ru.AutostartGroup=Значок щита у часов показывает, работает ли защита. Сама защита включается при каждом старте Windows в любом случае.
 ru.AutostartTask=Запускать значок вместе с Windows
+ru.RunetGroup=Дополнительно
+ru.RunetTask=«Окно в Рунет»: отдельное окно браузера с вашим домашним IP для банков, госуслуг и магазинов
+ru.RunetName=Окно в Рунет
+ru.RemoveProfile=Удалить также закладки и входы на сайты из «Окна в Рунет»?%n%nЕсли поставите программу снова, без них придётся входить заново.
 ru.StartTray=Показать значок у часов
 ru.NoHapp=Happ не найден.%n%nKill Switch for Happ работает вместе с Happ: сначала установите Happ, затем запустите эту установку снова.
 ru.NoTunnel=Happ сейчас не подключён в режиме TUN.%n%nЗащита включится сразу после установки, и интернета не будет, пока Happ не подключится.%n%nПродолжить установку?
@@ -72,6 +76,10 @@ ru.DoneFailed=Программа установлена, но защиту вк�
 ru.RemoveFailed=Не удалось выключить защиту (код %1).%n%nУдаление отменено: иначе компьютер остался бы без интернета и без программы, которая его возвращает. Перезагрузите компьютер и попробуйте ещё раз.
 en.AutostartGroup=The shield icon near the clock shows whether the protection works. The protection itself turns on at every Windows start either way.
 en.AutostartTask=Start the icon with Windows
+en.RunetGroup=Optional
+en.RunetTask=Runet window: a separate browser window with your home IP, for Russian banks, government services and shops
+en.RunetName=Runet window
+en.RemoveProfile=Also delete the bookmarks and sign-ins of the Runet window?%n%nIf you install the program again, you will have to sign in again without them.
 en.StartTray=Show the icon near the clock
 en.NoHapp=Happ was not found.%n%nKill Switch for Happ works together with Happ: install Happ first, then run this setup again.
 en.NoTunnel=Happ is not connected in TUN mode right now.%n%nThe protection turns on right after setup, and there will be no internet until Happ connects.%n%nContinue?
@@ -84,6 +92,7 @@ en.RemoveFailed=Could not turn the protection off (code %1).%n%nUninstall cancel
 
 [Tasks]
 Name: autostart; Description: "{cm:AutostartTask}"; GroupDescription: "{cm:AutostartGroup}"
+Name: runet; Description: "{cm:RunetTask}"; GroupDescription: "{cm:RunetGroup}"; Flags: unchecked
 
 [Files]
 Source: "{#AppFiles}\*"; DestDir: "{app}\killswitch"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -93,8 +102,13 @@ Source: "{#AppFiles}\*"; DestDir: "{app}\killswitch"; Flags: ignoreversion recur
 Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Kill Switch for Happ tray"; ValueData: """{app}\killswitch\KillSwitchTray.exe"""; Tasks: autostart; Flags: uninsdeletevalue
 Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Kill Switch for Happ tray"; Tasks: not autostart; Flags: deletevalue
 
+[InstallDelete]
+Type: files; Name: "{autoprograms}\{cm:RunetName}.lnk"; Tasks: not runet
+
 [Icons]
 Name: "{autoprograms}\Kill Switch for Happ"; Filename: "{app}\killswitch\KillSwitchTray.exe"
+; Same as RunetWindow.Argument.
+Name: "{autoprograms}\{cm:RunetName}"; Filename: "{app}\killswitch\KillSwitchTray.exe"; Parameters: "--runet-window"; Tasks: runet
 
 [Run]
 ; Setup runs elevated: the tray starts with the signed-in user's normal rights.
@@ -102,16 +116,20 @@ Filename: "{app}\killswitch\KillSwitchTray.exe"; Description: "{cm:StartTray}"; 
 
 [UninstallRun]
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Kill Switch for Happ"" /F"; Flags: runhidden waituntilterminated; RunOnceId: "DeleteTask"
+Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Kill Switch for Happ Runet proxy"" /F"; Flags: runhidden waituntilterminated; RunOnceId: "DeleteRunetTask"
 
 [UninstallDelete]
 Type: files; Name: "{app}\killswitch\check-exit.settings.psd1"
 Type: filesandordirs; Name: "{commonappdata}\HappKillSwitch"
 ; The tray log of the user who uninstalls; other accounts keep theirs (a few KB).
-Type: filesandordirs; Name: "{localappdata}\HappKillSwitch"
+Type: files; Name: "{localappdata}\HappKillSwitch\tray.log*"
+Type: dirifempty; Name: "{localappdata}\HappKillSwitch"
+Type: filesandordirs; Name: "{app}\runet"
 
 [Code]
 const
   TaskName = 'Kill Switch for Happ';
+  RunetTaskName = 'Kill Switch for Happ Runet proxy';
   { IF_TYPE_PROP_VIRTUAL: the Wintun adapter Happ creates in TUN mode (KillSwitchPolicy.TunInterfaceType). }
   TunInterfaceType = 53;
   StillWaiting = 3;
@@ -149,6 +167,9 @@ procedure StopKillSwitchPrograms;
 begin
   RunHidden(ExpandConstant('{sys}\schtasks.exe'), '/End /TN "' + TaskName + '"');
   RunHidden(ExpandConstant('{sys}\taskkill.exe'), '/F /IM KillSwitchTray.exe');
+  { The proxy runs all the time from the same folder: give Windows a moment to let its files go. }
+  if RunHidden(ExpandConstant('{sys}\schtasks.exe'), '/End /TN "' + RunetTaskName + '"') = 0 then
+    Sleep(2000);
 end;
 
 function SetupErrorFile: String;
@@ -191,6 +212,8 @@ begin
     Params := Params + ' -ExpectedIp "' + Ip + '"';
   if ExpandConstant('{param:UdpBlocked|0}') = '1' then
     Params := Params + ' -UdpBlocked';
+  if WizardIsTaskSelected('runet') then
+    Params := Params + ' -Runet';
   ConfigureResult := RunHidden(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Params);
   Log(Format('configure.ps1 exit code: %d', [ConfigureResult]));
 end;
@@ -215,9 +238,19 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
-  Ks: String;
+  Ks, Profile: String;
   Code: Integer;
 begin
+  { At the very end: the profile holds the user's sign-ins, so it goes only on a clear yes. }
+  Profile := ExpandConstant('{localappdata}\HappKillSwitch\runet-browser');
+  if (CurUninstallStep = usPostUninstall) and DirExists(Profile) then
+  begin
+    if SuppressibleMsgBox(CustomMessage('RemoveProfile'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
+    begin
+      DelTree(Profile, True, True, True);
+      RemoveDir(ExtractFileDir(Profile));
+    end;
+  end;
   { After the "are you sure" question, before anything is deleted. }
   if CurUninstallStep <> usUninstall then
     Exit;

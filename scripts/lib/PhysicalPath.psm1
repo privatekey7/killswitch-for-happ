@@ -1,4 +1,4 @@
-# Helpers for the physical (non-tunnel) network path, used by check-exit.ps1 and runet.ps1.
+# Helpers for the physical (non-tunnel) network path, used by check-exit.ps1.
 
 Set-StrictMode -Version Latest
 

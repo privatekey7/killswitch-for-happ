@@ -151,7 +151,7 @@ Exit IP and country, what claude.ai and chatgpt.com see, DNS, WebRTC, IPv6, time
 | **Turn protection on** | Turns the protection on, no admin password needed |
 | **Turn protection off until restart…** | Pauses the protection until a restart. Asks for admin confirmation |
 | **Check for leaks** | Opens the leak report |
-| **Check the Runet window** | Only when the [Runet window](#runet-window) is installed |
+| **Open the Runet window** | A separate browser window with your home IP. Shown only when the [Runet window](#runet-window) is on |
 | **Open log** | The protection log: when it turned on, what it checked |
 | **Hide the icon (protection stays)** | Closes the icon. The protection keeps working |
 
@@ -257,9 +257,17 @@ Download only from [Releases](https://github.com/privatekey7/killswitch-for-happ
 
 ## Runet window
 
-An option for those who need Russian sites with the home IP: banks, government services, shops. A proxy on `127.0.0.1:10818` that goes out past the tunnel, plus an extension for a separate Chrome profile. The rest of the PC stays behind the VPN.
+Russian banks, government services and shops often refuse a foreign IP. The Runet window is a separate browser window that goes online with your home IP. The rest of the PC stays behind the VPN.
 
-Installed by a script from this repository, as Administrator, with Happ connected: `scripts\runet.ps1 Install`. The extension is in `scripts\chrome-runet`. Remove with `scripts\runet.ps1 Uninstall`.
+**Turn it on:** tick "Runet window" during setup. Already installed? Run the installer again and tick the box, no need to uninstall.
+
+**Open it:** Start menu → "Runet window", or right-click the shield near the clock. A green Chrome window opens, or Edge if there is no Chrome. Nothing to configure.
+
+- **Bookmarks and sign-ins** in this window are its own. Your main browser does not see it.
+- **Changed the network,** say from cable to Wi-Fi: the window switches by itself in a few seconds. The protection of the rest of the PC is not interrupted.
+- **Sites in this window see your real IP.** Open only what needs it there.
+
+**Remove it:** run the installer again and clear the box.
 
 ## Privacy
 
@@ -274,6 +282,8 @@ Installed by a script from this repository, as Administrator, with Happ connecte
 | `C:\Program Files\HappKillSwitch\killswitch\` | The program. Only an administrator can change it |
 | `C:\ProgramData\HappKillSwitch\killswitch.log` | Protection log |
 | `%LOCALAPPDATA%\HappKillSwitch\tray.log` | Tray icon log |
+| `C:\Program Files\HappKillSwitch\runet\` | Runet window proxy (`127.0.0.1:10818`), when it is on. Its log: `C:\ProgramData\HappKillSwitch\runet.log` |
+| `%LOCALAPPDATA%\HappKillSwitch\runet-browser\` | Bookmarks and sign-ins of the Runet window. The uninstaller asks whether to delete them |
 | Task Scheduler → "Kill Switch for Happ" | Turns the protection on at startup and logon |
 
 ## For developers
@@ -289,9 +299,9 @@ Invoke-Pester tests/powershell         # script tests (PowerShell 7 and 5.1)
 | Folder | What is inside |
 |---|---|
 | `src/HappKillSwitch` | WFP rules, state checks, log |
-| `src/ks` | `ks.exe`: `enable`, `disable`, `remove`, `status`, `plan`, `check`, `leak-watch`, `wfp-selftest` |
+| `src/ks` | `ks.exe`: `enable`, `disable`, `remove`, `status`, `plan`, `check`, `leak-watch`, `wfp-selftest`, `runet-install`, `runet-proxy` |
 | `src/KillSwitchTray` | The tray icon |
-| `scripts` | Leak report, Runet window, setup configuration |
+| `scripts` | Leak report, setup configuration |
 | `build` | Installer, build, README art |
 
 CI on every commit: a build with no warnings, tests, `ks wfp-selftest` with real WFP filters on a clean Windows, Pester on PowerShell 7 and 5.1, PSScriptAnalyzer, gitleaks over the whole history. A release is built from a tag only after CI is green.

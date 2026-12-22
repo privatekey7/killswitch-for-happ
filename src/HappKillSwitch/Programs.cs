@@ -7,7 +7,7 @@ public static class Programs
 {
     public const string DefaultHappDir = @"C:\Program Files\FlyFrogLLC\Happ";
 
-    /// <summary>Installed by runet.ps1 into an admin-only folder.</summary>
+    /// <summary>Happ's xray under our name, in an admin-only folder; only when the Runet window is installed.</summary>
     public static readonly string RunetProxy =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"HappKillSwitch\runet\xray-runet.exe");
 
