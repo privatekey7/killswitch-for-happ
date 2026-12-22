@@ -197,8 +197,8 @@ Describe 'Get-BypassResult' {
 
         $result.Status | Should -Be 'FAIL'
         $result.Detail | Should -Match 'TCP'
-        $result.Detail | Should -Match '95\.24\.10\.5'
-        $result.Detail | Should -Match '192\.168\.3\.1'
+        $result.Detail | Should -Match '192\.0\.2\.5'
+        $result.Detail | Should -Match '192\.168\.1\.1'
     }
 
     It 'passes when everything past the tunnel is blocked' {
