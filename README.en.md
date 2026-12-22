@@ -180,6 +180,8 @@ Shield menu → "Check for leaks". The report only looks and changes nothing; no
 3. The "Start the icon with Windows" box is only about the icon near the clock. The protection itself turns on at every Windows start either way.
 4. The last page shows the result. When all is well it says "The protection is on: the internet goes only through Happ".
 
+<p align="center"><img src="docs/readme/ui-report.png" alt="Leak report"><br><sub>Leak report. The addresses are examples</sub></p>
+
 **Update.** A new version installs over the old one; nothing to remove first.
 
 **Uninstall.** Windows Settings → Apps → Kill Switch for Happ → Uninstall. The protection rules go first, so the internet works without Happ again. Then the startup task, the icon, the files and the logs. If the rules cannot be removed, the uninstaller stops and touches nothing: otherwise the PC would be left with no internet and no program to bring it back.

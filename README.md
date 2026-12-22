@@ -178,17 +178,15 @@ IP и страна выхода, как их видят claude.ai и chatgpt.com
 3. Галочка «Запускать значок вместе с Windows» отвечает только за значок у часов. Сама защита включается при каждом старте Windows в любом случае.
 4. На последней странице установщик покажет результат. Если всё в порядке, там будет «Защита включена: интернет идёт только через Happ».
 
-<!-- Скриншоты. Раскомментировать, когда появятся файлы docs/readme/ui-*.png:
 <table>
 <tr>
 <td width="50%" align="center"><img src="docs/readme/ui-setup.png" alt="Установщик Kill Switch for Happ"><br><sub>Установщик</sub></td>
 <td width="50%" align="center"><img src="docs/readme/ui-tray.png" alt="Меню щита у часов"><br><sub>Меню щита</sub></td>
 </tr>
 <tr>
-<td colspan="2" align="center"><img src="docs/readme/ui-report.png" alt="Отчёт утечек: все проверки OK"><br><sub>Отчёт утечек</sub></td>
+<td colspan="2" align="center"><img src="docs/readme/ui-report.png" alt="Отчёт утечек"><br><sub>Отчёт утечек. Адреса на снимках заменены учебными</sub></td>
 </tr>
 </table>
--->
 
 **Обновление.** Новая версия ставится поверх старой, удалять ничего не нужно.
 
