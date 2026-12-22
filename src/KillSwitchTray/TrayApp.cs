@@ -23,6 +23,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly ToolStripMenuItem runetLine = new() { Enabled = false };
     private readonly ToolStripMenuItem enableItem = new("Включить защиту");
     private readonly ToolStripMenuItem disableItem = new("Выключить защиту до перезагрузки…");
+    private readonly ToolStripMenuItem runetItem = new("Проверить «Окно в Рунет»");
     private readonly Font bold;
     private readonly Bitmap shield;
     private readonly TrayIcons icons = new();
@@ -55,6 +56,7 @@ internal sealed class TrayApp : ApplicationContext
         disableItem.Image = shield;
         enableItem.Click += (_, _) => Run(EnableAsync);
         disableItem.Click += (_, _) => Run(DisableAsync);
+        runetItem.Click += (_, _) => Run(CheckRunetAsync);
         menu.Items.AddRange(new ToolStripItem[]
         {
             headline, exitLine, runetLine,
@@ -62,7 +64,7 @@ internal sealed class TrayApp : ApplicationContext
             enableItem, disableItem,
             new ToolStripSeparator(),
             new ToolStripMenuItem("Проверить утечки", null, (_, _) => OpenLeakReport()),
-            new ToolStripMenuItem("Проверить «Окно в Рунет»", null, (_, _) => Run(CheckRunetAsync)),
+            runetItem,
             new ToolStripMenuItem("Открыть журнал", null, (_, _) => OpenLogFile()),
             new ToolStripSeparator(),
             new ToolStripMenuItem("Убрать значок (защита останется)", null, (_, _) => ExitThread()),
@@ -77,7 +79,7 @@ internal sealed class TrayApp : ApplicationContext
             }
         };
         headline.Text = "Проверяю…";
-        exitLine.Visible = runetLine.Visible = false;
+        exitLine.Visible = runetLine.Visible = runetItem.Visible = false;
 
         timer.Tick += (_, _) => Run(() => RefreshAsync(slow: false));
         timer.Start();
@@ -179,7 +181,9 @@ internal sealed class TrayApp : ApplicationContext
         icon.Text = TrayText.Tooltip(s);
         headline.Text = TrayText.Headline(s);
         SetLine(exitLine, TrayText.ExitLine(s));
-        SetLine(runetLine, TrayText.RunetLine(s.Runet));
+        string? runetText = TrayText.RunetLine(s.Runet);
+        SetLine(runetLine, runetText);
+        runetItem.Visible = runetText is not null; // An optional module: no trace of it where it is not installed.
         if (!busy)
         {
             // Unknown (no network) shows both: the filters may still hold, and pausing must stay one click away.

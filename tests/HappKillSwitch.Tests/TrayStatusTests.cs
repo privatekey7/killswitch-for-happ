@@ -176,6 +176,16 @@ public class TrayStatusTests
     {
         Assert.Null(CloudflareTrace.Parse(text));
     }
+
+    /// <summary>The tray shows the Runet line and its menu item only when there is a text.</summary>
+    [Theory]
+    [InlineData(RunetState.NotInstalled, false)]
+    [InlineData(RunetState.Unchecked, false)]
+    [InlineData(RunetState.Works, true)]
+    [InlineData(RunetState.NotRussia, true)]
+    [InlineData(RunetState.NoAnswer, true)]
+    public void RunetIsMentionedOnlyWhenInstalled(RunetState state, bool shown) =>
+        Assert.Equal(shown, TrayText.RunetLine(new RunetInfo(state)) is not null);
 }
 
 public class NotifyIconPathTests
