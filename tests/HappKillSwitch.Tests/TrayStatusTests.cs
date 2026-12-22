@@ -177,6 +177,26 @@ public class TrayStatusTests
         Assert.Null(CloudflareTrace.Parse(text));
     }
 
+    [Fact]
+    public async Task RunetExitComesFromTheFirstAddressThatAnswers()
+    {
+        var hangs = new TaskCompletionSource<string?>();
+        Task<string?>[] traces = [hangs.Task, Task.FromResult<string?>(null), Task.FromResult<string?>("ip=192.0.2.100\nloc=RU\n")];
+
+        var exit = await StatusChecks.FirstExitAsync(traces).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(new ExitInfo("192.0.2.100", "RU"), exit);
+        Assert.Null(await StatusChecks.FirstExitAsync([Task.FromResult<string?>(null), Task.FromResult<string?>("<html>")]));
+    }
+
+    [Theory]
+    [InlineData("RU", false, RunetState.Works)]
+    [InlineData("DE", true, RunetState.NotRussia)]
+    [InlineData(null, true, RunetState.Works)] // Trace addresses blocked, Russian sites open.
+    [InlineData(null, false, RunetState.NoAnswer)]
+    public void RunetIsJudgedByExitThenByARussianSite(string? country, bool siteAnswers, RunetState expected) =>
+        Assert.Equal(expected, StatusChecks.JudgeRunet(country is null ? null : new ExitInfo("192.0.2.100", country), siteAnswers).State);
+
     /// <summary>The tray shows the Runet line and its menu item only when there is a text.</summary>
     [Theory]
     [InlineData(RunetState.NotInstalled, false)]

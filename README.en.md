@@ -272,7 +272,8 @@ Russian banks, government services and shops often refuse a foreign IP. The Rune
 ## Privacy
 
 - The program collects nothing and sends nothing anywhere. No accounts, no telemetry.
-- Every 10 seconds the tray icon checks the tunnel and the exit: `www.gstatic.com/generate_204` and `1.1.1.1/cdn-cgi/trace` (Cloudflare).
+- Every 10 seconds the tray icon checks the tunnel (`www.gstatic.com/generate_204`), and every 5 minutes the exit address (`1.1.1.1/cdn-cgi/trace`, Cloudflare).
+- If the Runet window is installed, the icon checks it every 5 minutes too, from your home address: `1.1.1.1`, `cloudflare.com` and `ya.ru`. While the window does not answer, every 30 seconds.
 - The leak report talks only to the services it checks: Cloudflare (`1.1.1.1`, `stun.cloudflare.com`, the trace pages of claude.ai and chatgpt.com), `whoami.akamai.net` and `o-o.myaddr.l.google.com` (who your DNS is), `ipinfo.io` (country of an IP).
 
 ### Where things are

@@ -27,7 +27,13 @@ public sealed class StatusChecks : IDisposable
 {
     private static readonly Uri TunnelCheckUri = new("https://www.gstatic.com/generate_204");
     private static readonly Uri ExitTraceUri = new("https://1.1.1.1/cdn-cgi/trace");
-    private static readonly Uri RunetTraceUri = new("https://www.cloudflare.com/cdn-cgi/trace");
+
+    /// <summary>Several, because from a Russian network any one may stop answering (www.cloudflare.com did).</summary>
+    private static readonly Uri[] RunetTraceUris = [ExitTraceUri, new("https://cloudflare.com/cdn-cgi/trace")];
+
+    /// <summary>What the window is for: it works when this opens, even if every trace address is blocked.</summary>
+    private static readonly Uri RunetSiteUri = new("https://ya.ru/");
+
     private static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(3);
 
     private readonly HttpClient direct = new(new SocketsHttpHandler { UseProxy = false, ConnectTimeout = TimeSpan.FromSeconds(5) })
@@ -40,9 +46,10 @@ public sealed class StatusChecks : IDisposable
         Proxy = new WebProxy($"socks5://127.0.0.1:{Installed.RunetProxyPort}"),
         UseProxy = true,
         ConnectTimeout = TimeSpan.FromSeconds(5),
+        AllowAutoRedirect = false, // Any answer of the site will do; no need to follow it further.
     })
     {
-        Timeout = TimeSpan.FromSeconds(15),
+        Timeout = TimeSpan.FromSeconds(8),
     };
 
     /// <summary>Folds probe outcomes: any connect is a hole, all refused is on, the rest proves nothing.</summary>
@@ -88,7 +95,7 @@ public sealed class StatusChecks : IDisposable
 
     public async Task<ExitInfo?> ExitAsync() => CloudflareTrace.Parse(await TraceAsync(direct, ExitTraceUri).ConfigureAwait(false));
 
-    /// <summary>The Runet window: its SOCKS proxy must exit in Russia.</summary>
+    /// <summary>The Runet window: its SOCKS proxy must exit in Russia, or at least open a Russian site.</summary>
     public async Task<RunetInfo> RunetAsync()
     {
         if (!File.Exists(Programs.RunetProxy))
@@ -96,13 +103,44 @@ public sealed class StatusChecks : IDisposable
             return new RunetInfo(RunetState.NotInstalled);
         }
 
-        var exit = CloudflareTrace.Parse(await TraceAsync(runet, RunetTraceUri).ConfigureAwait(false));
-        return exit switch
+        var site = AnswersAsync(runet, RunetSiteUri);
+        var exit = await FirstExitAsync(RunetTraceUris.Select(u => TraceAsync(runet, u))).ConfigureAwait(false);
+        return JudgeRunet(exit, siteAnswers: exit is null && await site.ConfigureAwait(false));
+    }
+
+    /// <summary>The exit decides; without one, an answer from a Russian site still proves the window works.</summary>
+    public static RunetInfo JudgeRunet(ExitInfo? exit, bool siteAnswers) => exit switch
+    {
+        null => new RunetInfo(siteAnswers ? RunetState.Works : RunetState.NoAnswer),
+        { Country: "RU" } => new RunetInfo(RunetState.Works, exit),
+        _ => new RunetInfo(RunetState.NotRussia, exit),
+    };
+
+    /// <summary>The first readable trace; a blocked address neither fails the check nor delays it.</summary>
+    public static async Task<ExitInfo?> FirstExitAsync(IEnumerable<Task<string?>> traces)
+    {
+        await foreach (var trace in Task.WhenEach(traces).ConfigureAwait(false))
         {
-            null => new RunetInfo(RunetState.NoAnswer),
-            { Country: "RU" } => new RunetInfo(RunetState.Works, exit),
-            _ => new RunetInfo(RunetState.NotRussia, exit),
-        };
+            if (CloudflareTrace.Parse(await trace.ConfigureAwait(false)) is { } exit)
+            {
+                return exit;
+            }
+        }
+
+        return null;
+    }
+
+    private static async Task<bool> AnswersAsync(HttpClient http, Uri uri)
+    {
+        try
+        {
+            using var r = await http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            return false;
+        }
     }
 
     private static async Task<string?> TraceAsync(HttpClient http, Uri uri)

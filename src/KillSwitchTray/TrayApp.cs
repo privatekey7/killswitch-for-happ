@@ -12,6 +12,8 @@ internal sealed class TrayApp : ApplicationContext
 {
     private static readonly TimeSpan FastPeriod = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan SlowPeriod = TimeSpan.FromMinutes(5);
+    /// <summary>The Runet proxy may still be starting (sign-in, setup, another network): ask again soon.</summary>
+    private static readonly TimeSpan RetryPeriod = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan EnableWait = TimeSpan.FromSeconds(30);
     private static readonly string LogPath =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HappKillSwitch", "tray.log");
@@ -141,10 +143,11 @@ internal sealed class TrayApp : ApplicationContext
             // The exit and the Runet window change rarely: every few minutes, on demand, or when the tunnel flips.
             if (slow || Environment.TickCount64 >= slowDue || last is null || last.TunnelWorks != tunnel)
             {
-                slowDue = Environment.TickCount64 + (long)SlowPeriod.TotalMilliseconds;
                 var exitTask = checks.ExitAsync();
                 runet = await checks.RunetAsync().ConfigureAwait(true);
                 exit = await exitTask.ConfigureAwait(true);
+                var next = runet.State == RunetState.NoAnswer ? RetryPeriod : SlowPeriod;
+                slowDue = Environment.TickCount64 + (long)next.TotalMilliseconds;
             }
 
             Apply(new TraySnapshot(protection, tunnel, exit, runet));
