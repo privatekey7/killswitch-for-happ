@@ -79,7 +79,9 @@ public sealed class TrayEventDetector
     /// <summary>The user paused the kill switch: the next on-to-off change is expected.</summary>
     public void MarkPausedByUser() => pausedByUser = true;
 
-    /// <summary>The pause did not happen (UAC declined, ks.exe failed): an on-to-off change is a leak again.</summary>
+    /// <summary>
+    /// The pause did not happen (UAC declined, ks.exe failed) or is over (enabled again): an on-to-off change is a leak again.
+    /// </summary>
     public void CancelPause() => pausedByUser = false;
 
     public IReadOnlyList<TrayEvent> Next(TraySnapshot s)
@@ -112,7 +114,8 @@ public sealed class TrayEventDetector
             events.Add(new TrayEvent(TrayEventKind.Leak));
         }
 
-        if (s.Protection == Protection.On)
+        // Only off-to-on ends the pause: "on" is also what a refresh sees while the UAC prompt still waits.
+        if (s.Protection == Protection.On && lastKnown == Protection.Off)
         {
             pausedByUser = false;
         }

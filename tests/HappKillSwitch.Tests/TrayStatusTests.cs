@@ -115,6 +115,20 @@ public class TrayStatusTests
         Assert.Equal(TrayEventKind.Leak, Assert.Single(d.Next(Snap(Protection.Off, true))).Kind);
     }
 
+    /// <summary>The tray keeps measuring while the UAC prompt waits: "on" then does not use the pause up.</summary>
+    [Fact]
+    public void A_refresh_during_the_uac_prompt_does_not_turn_the_pause_into_a_leak()
+    {
+        var d = new TrayEventDetector();
+        d.Next(Snap(Protection.On, true));
+        d.MarkPausedByUser();
+
+        Assert.Empty(d.Next(Snap(Protection.On, true)));
+        Assert.Empty(d.Next(Snap(Protection.Unknown, false)));
+        Assert.Empty(d.Next(Snap(Protection.On, true)));
+        Assert.Empty(d.Next(Snap(Protection.Off, true)));
+    }
+
     [Fact]
     public void A_declined_pause_does_not_hide_a_later_leak()
     {

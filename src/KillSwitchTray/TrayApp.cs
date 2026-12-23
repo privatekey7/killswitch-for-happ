@@ -249,6 +249,7 @@ internal sealed class TrayApp : ApplicationContext
             await RefreshAsync(slow: true).ConfigureAwait(true);
             if (on)
             {
+                detector.CancelPause(); // Also when no refresh caught the pause itself: it must not hide a later leak.
                 Log($"Enable: protection on after {sw.Elapsed.TotalSeconds:0} s.");
                 Notify("Защита включена", last?.TunnelWorks == true
                     ? "Без VPN интернета не будет: утечки исключены."
