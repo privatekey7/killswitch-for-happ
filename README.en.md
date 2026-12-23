@@ -54,7 +54,7 @@ VPNs drop: the server restarts, the network changes, Happ hangs, or Windows is s
 | Happ crashed or was closed | Traffic goes direct | No internet, the shield near the clock turns yellow |
 | Switched from Wi-Fi to cable | A short leak while Happ reconnects | No internet until Happ reconnects |
 
-**Measured on 20 December 2026.** While the VPN server was down, `ks leak-watch` tried to reach the internet past the tunnel from 4 threads for 60 seconds: **1,707,320 attempts, none got through**. A "what is my IP" request every 0.3 seconds never returned the home address in that time: 42 answers with the VPN IP and 3 timeouts while Happ reconnected (about 7 seconds).
+**Measured on 20 December 2026.** While the VPN server was down, `ks leak-watch` tried to reach the internet past the tunnel from 4 threads for 60 seconds: **1,707,320 attempts, none got through**. At the same time an ordinary "what is my IP" request, repeated 45 times, never returned the home address: 42 answers with the VPN IP and 3 timeouts while Happ reconnected (about 7 seconds).
 
 ## How it works
 
@@ -207,7 +207,7 @@ Three ways, from simple to precise:
 
 - **Disconnect Happ.** Sites stop opening, the shield turns yellow.
 - **Shield menu → "Check for leaks".** The `bypass` line shows that direct connections past the tunnel fail.
-- **Measure under load.** In PowerShell as Administrator: `& "C:\Program Files\HappKillSwitch\killswitch\ks.exe" leak-watch 60`, then drop the VPN. For 60 seconds, 4 threads try to get past the tunnel; at the end it prints how many attempts got through. It must be 0.
+- **Measure under load.** In a regular PowerShell window, no administrator rights needed: `& "C:\Program Files\HappKillSwitch\killswitch\ks.exe" leak-watch 60`, then drop the VPN. For 60 seconds, 4 threads try to get past the tunnel; at the end it prints how many attempts got through. It must be 0.
 </details>
 
 <details>
