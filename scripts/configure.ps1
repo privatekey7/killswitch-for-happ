@@ -12,7 +12,8 @@
     - registers the task "Kill Switch for Happ": SYSTEM, at startup and at logon, runs 'ks.exe enable --boot'.
       Signed-in users may run it (the tray's Enable button) but not change it;
     - with -Runet: copies the Runet window proxy from Happ and registers its task; without it, removes both;
-    - writes the leak report's defaults for this PC (-ExpectedIp, -UdpBlocked);
+    - writes the leak report's defaults for this PC (-ExpectedIp, -UdpBlocked); without them an update
+      keeps the ones already there;
     - runs the task and waits up to WaitSeconds for its result.
 
     Exit code, for Setup's last page: the task's result (0 on and proven, 1 on and not proven, 2 failure),
@@ -54,6 +55,7 @@ function New-LogDir {
 }
 
 function Write-CheckSetting {
+    if (-not $ExpectedIp -and -not $UdpBlocked -and (Test-Path -LiteralPath $KsCheckSettingsPath)) { return }
     $ip = $null
     if ($ExpectedIp) { $ip = [ipaddress]$ExpectedIp }
     Set-Content -LiteralPath $KsCheckSettingsPath -Value (New-KsCheckSettingText -ExpectedIp $ip -UdpBlocked:$UdpBlocked) `
