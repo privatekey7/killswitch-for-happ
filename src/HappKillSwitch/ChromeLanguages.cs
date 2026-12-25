@@ -10,6 +10,9 @@ public sealed record ChromeProfile(string Dir, string Name, bool SignedIn);
 /// The language list Chrome sends to every site (Accept-Language, navigator.languages). A tag like
 /// ru-RU names the country behind any VPN; plain "ru" names only a language. Chrome puts ru-RU into
 /// every new profile with a Russian interface and shows no button to remove it.
+/// A signed-in profile has two lists, its own and the account's, and the account's one wins whole
+/// (Chromium: common_syncable_prefs_database.cc, MergeBehavior::kNone). So an old ru-RU in the
+/// profile's own list is harmless there, and editing that list changes nothing.
 /// </summary>
 public static class ChromeLanguages
 {
@@ -31,7 +34,7 @@ public static class ChromeLanguages
 
     /// <summary>Profiles whose list names Russia. Unreadable ones are left out: the next scan sees them.</summary>
     public static IReadOnlyList<ChromeProfile> FindNamingRussia(string root) =>
-        [.. Profiles(root).Where(p => ReadPreferences(p.Dir) is { } json && Clean(json) is not null)];
+        [.. Profiles(root).Where(p => ReadPreferences(p.Dir) is { } json && SendsCountry(json, p.SignedIn))];
 
     /// <summary>
     /// Removes the country from one profile, keeping a copy of its settings next to them.
@@ -59,6 +62,25 @@ public static class ChromeLanguages
         return true;
     }
 
+    /// <summary>Whether the list in force names Russia; false for unreadable settings.</summary>
+    public static bool SendsCountry(byte[] preferences, bool signedIn)
+    {
+        ArgumentNullException.ThrowIfNull(preferences);
+        try
+        {
+            var lists = Locate(preferences);
+            var account = lists.FindAll(l => l.Account);
+            var inForce = signedIn && account.Count > 0 ? account : lists.FindAll(l => !l.Account);
+            // Chrome rewrites accept_languages from selected_languages at every start.
+            var leading = inForce.Find(l => l.Selected) ?? inForce.FirstOrDefault();
+            return leading is not null && leading.Value.Split(',').Any(NamesRussia);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>ru-RU,ru,en -> ru,en; ru-RU,en -> ru,en: the language stays in its place, the country goes.</summary>
     public static string WithoutCountry(string list)
     {
@@ -75,10 +97,10 @@ public static class ChromeLanguages
     public static byte[]? Clean(byte[] preferences)
     {
         ArgumentNullException.ThrowIfNull(preferences);
-        List<(int Start, int End, string Value)> lists;
+        List<LanguageList> lists;
         try
         {
-            lists = Locate(preferences);
+            lists = Locate(preferences).FindAll(l => !l.Account);
         }
         catch (JsonException)
         {
@@ -92,7 +114,7 @@ public static class ChromeLanguages
 
         using var result = new MemoryStream(preferences.Length);
         int copied = 0;
-        foreach (var (start, end, value) in lists)
+        foreach (var (start, end, value, _, _) in lists)
         {
             result.Write(preferences, copied, start - copied);
             result.Write(JsonSerializer.SerializeToUtf8Bytes(WithoutCountry(value)));
@@ -106,17 +128,17 @@ public static class ChromeLanguages
     private static bool NamesRussia(string tag) =>
         tag.Trim().Split('-', '_').Skip(1).Contains(BlockedRegion, StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>intl.selected_languages (the one Chrome follows) and intl.accept_languages, only at the top level.</summary>
-    private static List<(int Start, int End, string Value)> Locate(byte[] json)
+    /// <summary>intl.selected_languages and intl.accept_languages: the profile's own and those under account_values.</summary>
+    private static List<LanguageList> Locate(byte[] json)
     {
-        var found = new List<(int, int, string)>();
+        var found = new List<LanguageList>();
+        var path = new Stack<string>();
         var reader = new Utf8JsonReader(json);
-        bool inIntl = false;
         while (reader.Read())
         {
             if (reader.TokenType == JsonTokenType.EndObject)
             {
-                inIntl = false; // Every other object is skipped whole, so this closes intl or the file.
+                path.TryPop(out _); // Every object off the path is skipped whole; the last one is the file itself.
                 continue;
             }
 
@@ -125,16 +147,18 @@ public static class ChromeLanguages
                 continue;
             }
 
-            bool intl = !inIntl && reader.ValueTextEquals("intl");
-            bool list = inIntl && (reader.ValueTextEquals("selected_languages") || reader.ValueTextEquals("accept_languages"));
+            string name = reader.GetString()!;
             reader.Read();
-            if (intl && reader.TokenType == JsonTokenType.StartObject)
+            bool inIntl = path.TryPeek(out string? parent) && parent == "intl";
+            bool onPath = (name == "account_values" && path.Count == 0) || (name == "intl" && !inIntl);
+            if (onPath && reader.TokenType == JsonTokenType.StartObject)
             {
-                inIntl = true;
+                path.Push(name);
             }
-            else if (list && reader.TokenType == JsonTokenType.String)
+            else if (inIntl && name is ("selected_languages" or "accept_languages") && reader.TokenType == JsonTokenType.String)
             {
-                found.Add(((int)reader.TokenStartIndex, (int)reader.BytesConsumed, reader.GetString()!));
+                found.Add(new LanguageList((int)reader.TokenStartIndex, (int)reader.BytesConsumed, reader.GetString()!,
+                    Selected: name == "selected_languages", Account: path.Count > 1));
             }
             else
             {
@@ -144,6 +168,8 @@ public static class ChromeLanguages
 
         return found;
     }
+
+    private sealed record LanguageList(int Start, int End, string Value, bool Selected, bool Account);
 
     private static string PreferencesPath(string profileDir) => Path.Combine(profileDir, "Preferences");
 
@@ -207,10 +233,12 @@ public sealed record LanguageMenu(string? Line, bool Fix, bool Cancel, bool Guid
     /// <param name="signedIn">Profiles only Chrome can fix.</param>
     /// <param name="requested">The user clicked "fix" and Chrome is still open.</param>
     /// <param name="always">The user chose to fix without asking.</param>
-    public static LanguageMenu For(int fixable, int signedIn, bool requested, bool always)
+    /// <param name="background">Chrome has no window left and still runs.</param>
+    public static LanguageMenu For(int fixable, int signedIn, bool requested, bool always, bool background = false)
     {
         bool waiting = fixable > 0 && (requested || always);
-        string? line = waiting ? "Закройте Chrome, и язык исправится"
+        string? line = waiting && background ? "Chrome работает в фоне: закройте его через значок у часов"
+            : waiting ? "Закройте Chrome, и язык исправится"
             : fixable + signedIn > 0 ? "Chrome выдаёт сайтам Россию (ru-RU)"
             : null;
         return new LanguageMenu(

@@ -247,7 +247,7 @@ Describe 'Get-PreferencesLanguage' {
         @{ Text = '{"intl":{"selected_languages":"ru-RU,ru,en-US,en"}}'; Expected = 'ru-RU,ru,en-US,en' }   # a new profile
         @{ Text = '{"intl":{"accept_languages":"ru,en","selected_languages":"ru-RU,ru"}}'; Expected = 'ru-RU,ru' }
         @{ Text = '{"intl":{"accept_languages":"ru,en"}}'; Expected = 'ru,en' }
-        @{ Text = '{"account_values":{"intl":{"selected_languages":"ru-RU"}},"intl":{"selected_languages":"ru"}}'; Expected = 'ru' }
+        @{ Text = '{"account_values":{"intl":{"selected_languages":"ru,en-US"}},"intl":{"selected_languages":"ru-RU,ru"}}'; Expected = 'ru,en-US' }   # the account wins
         @{ Text = '{}'; Expected = '' }
     ) {
         Get-PreferencesLanguage $Text | Should -Be $Expected

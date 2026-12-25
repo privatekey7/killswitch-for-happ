@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace HappKillSwitch.Tray;
 
 /// <summary>
@@ -11,12 +13,19 @@ internal sealed class LanguageItems : IDisposable
     /// <summary>While waiting for Chrome to close: people reopen it within seconds.</summary>
     private const int WaitPollMs = 1000;
 
+    /// <summary>After the guide: Chrome saves its settings about 10 s after a change.</summary>
+    private static readonly TimeSpan WatchPeriod = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan WatchPoll = TimeSpan.FromSeconds(5);
+
     private readonly ITrayHost host;
     private readonly System.Windows.Forms.Timer wait = new() { Interval = WaitPollMs };
     private IReadOnlyList<ChromeProfile> found = [];
     private long scanDue;
     private long retryDue;
+    private long watchUntil;
+    private long watchDue;
     private bool requested;
+    private bool background;
     private bool working;
 
     public LanguageItems(ITrayHost host)
@@ -30,7 +39,7 @@ internal sealed class LanguageItems : IDisposable
         };
         Guide.Click += (_, _) => ShowGuide();
         Always.Click += (_, _) => host.Run(ToggleAlwaysAsync);
-        wait.Tick += (_, _) => host.Run(FixClosedAsync);
+        wait.Tick += (_, _) => host.Run(PollAsync);
         Render();
     }
 
@@ -70,6 +79,47 @@ internal sealed class LanguageItems : IDisposable
 
         await FixClosedAsync().ConfigureAwait(true);
     }
+
+    /// <summary>Every second, only while something is expected of the user.</summary>
+    private async Task PollAsync()
+    {
+        long now = Environment.TickCount64;
+        if (now < watchUntil && now >= watchDue && !working)
+        {
+            watchDue = now + (long)WatchPoll.TotalMilliseconds;
+            await ScanAsync().ConfigureAwait(true);
+            if (found.All(p => !p.SignedIn))
+            {
+                watchUntil = 0;
+                NotifyFixed();
+            }
+        }
+
+        bool hidden = found.Any(p => !p.SignedIn) && ChromeLanguages.IsRunning(ChromeLanguages.DefaultRoot) && !ChromeHasWindow();
+        if (hidden != background)
+        {
+            background = hidden;
+            Render();
+        }
+
+        await FixClosedAsync().ConfigureAwait(true);
+    }
+
+    private static bool ChromeHasWindow()
+    {
+        var processes = Process.GetProcessesByName("chrome");
+        try
+        {
+            return processes.Any(p => p.MainWindowHandle != 0);
+        }
+        finally
+        {
+            Array.ForEach(processes, p => p.Dispose());
+        }
+    }
+
+    private void NotifyFixed() =>
+        host.Notify("Язык Chrome исправлен", "Сайты больше не видят в нём Россию. Интерфейс остался русским.", ToolTipIcon.Info);
 
     private async Task ScanAsync()
     {
@@ -119,7 +169,7 @@ internal sealed class LanguageItems : IDisposable
             if (count > 0)
             {
                 retryDue = 0;
-                host.Notify("Язык Chrome исправлен", "Сайты больше не видят в нём Россию. Интерфейс остался русским.", ToolTipIcon.Info);
+                NotifyFixed();
             }
         }
         finally
@@ -139,7 +189,7 @@ internal sealed class LanguageItems : IDisposable
     {
         bool always = host.Settings.AlwaysFixLanguage;
         int signedIn = found.Count(p => p.SignedIn);
-        var menu = LanguageMenu.For(found.Count - signedIn, signedIn, requested, always);
+        var menu = LanguageMenu.For(found.Count - signedIn, signedIn, requested, always, background);
         Line.Visible = menu.Line is not null;
         Line.Text = menu.Line ?? string.Empty;
         Fix.Visible = menu.Fix;
@@ -147,7 +197,7 @@ internal sealed class LanguageItems : IDisposable
         Guide.Visible = menu.Guide;
         Always.Visible = menu.Always;
         Always.Checked = always;
-        wait.Enabled = found.Count > signedIn && (requested || always);
+        wait.Enabled = (found.Count > signedIn && (requested || always)) || (signedIn > 0 && Environment.TickCount64 < watchUntil);
     }
 
     /// <summary>A signed-in profile: sync brings an edited file back, only Chrome's own command works.</summary>
@@ -159,6 +209,8 @@ internal sealed class LanguageItems : IDisposable
         copyPage.Click += (_, _) => Copy(ChromeLanguages.SettingsPage);
         copyCommand.Click += (_, _) => Copy(ChromeLanguages.RemoveCommand);
         var close = new TaskDialogButton("Готово");
+        watchUntil = Environment.TickCount64 + (long)WatchPeriod.TotalMilliseconds;
+        Render(); // Starts the poll: the dialog may stay open while the user works in Chrome.
         TaskDialog.ShowDialog(new TaskDialogPage
         {
             Caption = "Kill Switch for Happ",
@@ -166,9 +218,9 @@ internal sealed class LanguageItems : IDisposable
             Text = $"Откройте Chrome с профилем {string.Join(", ", names)}.\n\n" +
                 "1. Нажмите «Скопировать адрес», вставьте его в адресную строку Chrome и нажмите Enter.\n" +
                 "2. Нажмите F12. Откроется панель, в ней выберите вкладку Console (Консоль).\n" +
-                "3. Нажмите «Скопировать команду», вставьте её внизу панели и нажмите Enter.\n\n" +
+                "3. Нажмите «Скопировать команду», вставьте её внизу панели и нажмите Enter. Ответ undefined означает, что всё получилось.\n\n" +
                 "Если Chrome не даёт вставить, наберите allow pasting, нажмите Enter и вставьте ещё раз.\n\n" +
-                "На один аккаунт Google достаточно одного раза. Интерфейс Chrome останется русским.",
+                "Секунд через 15 щит сам сообщит, что язык исправлен. На один аккаунт Google достаточно одного раза, интерфейс Chrome останется русским.",
             Icon = TaskDialogIcon.Information,
             Buttons = { copyPage, copyCommand, close },
             DefaultButton = close,

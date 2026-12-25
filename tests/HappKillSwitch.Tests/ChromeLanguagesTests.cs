@@ -26,6 +26,22 @@ public sealed class ChromeLanguagesTests : IDisposable
         Assert.Equal(Dirty.Replace("ru-RU,ru,en-US,en", "ru,en-US,en", StringComparison.Ordinal), cleaned);
     }
 
+    /// <summary>The laptop of 25 December 2026: ru-RU left in the profile, a clean list in the account, a false alarm.</summary>
+    [Theory]
+    [InlineData("ru,en-US", "ru-RU,ru", true, false)]
+    [InlineData("ru-RU,ru", "ru,en-US", true, true)]
+    [InlineData("ru,en-US", "ru-RU,ru", false, true)]
+    [InlineData("ru-RU,ru", "ru,en-US", false, false)]
+    public void The_account_list_wins_only_in_a_signed_in_profile(string account, string own, bool signedIn, bool sends)
+    {
+        string json = $$$"""{"account_values":{"intl":{"selected_languages":"{{{account}}}"},"x":{"y":1}},"intl":{"accept_languages":"ru-RU","selected_languages":"{{{own}}}"}}""";
+        Assert.Equal(sends, ChromeLanguages.SendsCountry(Encoding.UTF8.GetBytes(json), signedIn));
+    }
+
+    [Fact]
+    public void A_signed_in_profile_without_an_account_list_uses_its_own() =>
+        Assert.True(ChromeLanguages.SendsCountry(Encoding.UTF8.GetBytes("""{"intl":{"selected_languages":"ru-RU"}}"""), signedIn: true));
+
     [Fact]
     public void Both_lists_are_cleaned()
     {
@@ -88,6 +104,7 @@ public sealed class ChromeLanguagesTests : IDisposable
         Assert.Equal(new LanguageMenu("Chrome выдаёт сайтам Россию (ru-RU)", true, false, false, true), LanguageMenu.For(1, 0, false, false));
         Assert.Equal(new LanguageMenu("Закройте Chrome, и язык исправится", false, true, false, true), LanguageMenu.For(1, 0, true, false));
         Assert.Equal(new LanguageMenu("Закройте Chrome, и язык исправится", false, false, false, true), LanguageMenu.For(1, 0, false, true));
+        Assert.Equal("Chrome работает в фоне: закройте его через значок у часов", LanguageMenu.For(1, 0, true, false, background: true).Line);
     }
 
     [Fact]

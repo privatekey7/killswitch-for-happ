@@ -379,15 +379,16 @@ function Get-ExitCodeForResult {
 # ---------- probes (network and system) ----------
 
 # The list a profile sends. selected_languages leads: the browser rewrites accept_languages from it,
-# and a profile whose languages nobody changed has only selected_languages. The last match is the
-# profile's own; an earlier one is the copy from the Google account.
+# and a profile whose languages nobody changed has only selected_languages. A signed-in profile has
+# two lists and the Google account's one wins whole. Chrome sorts the keys, so it comes first
+# (account_values before intl); a profile that is not signed in has only its own.
 function Get-PreferencesLanguage {
     [CmdletBinding()]
     [OutputType([string])]
     param([string]$Text)
     foreach ($key in 'selected_languages', 'accept_languages') {
-        $found = [regex]::Matches($Text, "`"$key`":`"([^`"]+)`"")
-        if ($found.Count) { return $found[$found.Count - 1].Groups[1].Value }
+        $found = [regex]::Match($Text, "`"$key`":`"([^`"]+)`"")
+        if ($found.Success) { return $found.Groups[1].Value }
     }
     ''
 }

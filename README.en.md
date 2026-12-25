@@ -241,7 +241,7 @@ The leak report shows `languages: WARN` when Chrome's languages include a tag wi
 
 **A profile not signed in to Google.** Shield menu → "Fix Chrome's language", then close Chrome. The shield removes `ru-RU` and keeps a copy of the old settings next to them (`Preferences.killswitch-backup`). Checked on 25 December 2026 with Chrome 159: `ru-RU` does not come back after restarts.
 
-**A profile signed in to Google.** Sync undoes an edited file, so it takes a command in Chrome itself. Shield menu → "How to fix Chrome's language…" shows the steps. By hand: open `chrome://settings/languages`, press F12, open Console and run `chrome.languageSettingsPrivate.disableLanguage('ru-RU')`. On the first paste Chrome asks you to type `allow pasting`. The change reaches your Google account too. Checked on 19 December 2026.
+**A profile signed in to Google.** The language list of the Google account is in force here and editing a file on the PC does not change it, so it takes a command in Chrome itself. Shield menu → "How to fix Chrome's language…" shows the steps. By hand: open `chrome://settings/languages`, press F12, open Console and run `chrome.languageSettingsPrivate.disableLanguage('ru-RU')`. On the first paste Chrome asks you to type `allow pasting`. The answer `undefined` means it worked. Chrome saves the change in about 10 seconds, and it reaches your Google account too. Checked on 19 December 2026.
 
 Chrome's interface stays Russian either way. The shield does not change Edge's languages; only the report shows them.
 
