@@ -8,7 +8,7 @@ namespace HappKillSwitch.Tray;
 /// (the SYSTEM task, no UAC) or off (ks.exe disable through UAC), notifications only on events.
 /// Everything runs on the UI thread; the checks are asynchronous I/O and never block it.
 /// </summary>
-internal sealed class TrayApp : ApplicationContext
+internal sealed class TrayApp : ApplicationContext, ITrayHost
 {
     private static readonly TimeSpan FastPeriod = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan SlowPeriod = TimeSpan.FromMinutes(5);
@@ -17,6 +17,7 @@ internal sealed class TrayApp : ApplicationContext
     private static readonly TimeSpan EnableWait = TimeSpan.FromSeconds(30);
     private static readonly string LogPath =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HappKillSwitch", "tray.log");
+    private static readonly string SettingsPath = Path.Combine(Path.GetDirectoryName(LogPath)!, "tray.json");
 
     private readonly NotifyIcon icon;
     private readonly ContextMenuStrip menu = new();
@@ -26,6 +27,8 @@ internal sealed class TrayApp : ApplicationContext
     private readonly ToolStripMenuItem enableItem = new("Включить защиту");
     private readonly ToolStripMenuItem disableItem = new("Выключить защиту до перезагрузки…");
     private readonly ToolStripMenuItem runetItem = new("Открыть «Окно в Рунет»");
+    private readonly LanguageItems language;
+    private readonly UpdateItem update;
     private readonly Font bold;
     private readonly Bitmap shield;
     private readonly TrayIcons icons = new();
@@ -48,6 +51,7 @@ internal sealed class TrayApp : ApplicationContext
         // Creating a control installs the WinForms context: network events are posted back through it.
         ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
         log = OpenLog();
+        Settings = TraySettings.Load(SettingsPath);
         bold = new Font(menu.Font, FontStyle.Bold);
         headline.Font = bold;
         using (var stock = SystemIcons.GetStockIcon(StockIconId.Shield, StockIconOptions.SmallIcon))
@@ -56,19 +60,23 @@ internal sealed class TrayApp : ApplicationContext
         }
 
         disableItem.Image = shield;
+        language = new LanguageItems(this);
+        update = new UpdateItem(this, shield);
         enableItem.Click += (_, _) => Run(EnableAsync);
         disableItem.Click += (_, _) => Run(DisableAsync);
         runetItem.Click += (_, _) => Run(OpenRunetAsync);
         menu.Items.AddRange(new ToolStripItem[]
         {
-            headline, exitLine, runetLine,
+            headline, exitLine, runetLine, language.Line,
             new ToolStripSeparator(),
             enableItem, disableItem,
             new ToolStripSeparator(),
             new ToolStripMenuItem("Проверить утечки", null, (_, _) => OpenLeakReport()),
+            language.Fix, language.Cancel, language.Guide, language.Always,
             runetItem,
             new ToolStripMenuItem("Открыть журнал", null, (_, _) => OpenLogFile()),
             new ToolStripSeparator(),
+            update.Item,
             new ToolStripMenuItem("Убрать значок (защита останется)", null, (_, _) => ExitThread()),
         });
 
@@ -87,7 +95,23 @@ internal sealed class TrayApp : ApplicationContext
         timer.Start();
         NetworkChange.NetworkAddressChanged += OnNetworkChanged;
         Log($"Tray started (pid {Environment.ProcessId}).");
+        update.GreetNewVersion();
         Run(() => RefreshAsync(slow: true));
+    }
+
+    public TraySettings Settings { get; private set; }
+
+    public void Remember(TraySettings settings)
+    {
+        Settings = settings;
+        try
+        {
+            settings.Save(SettingsPath);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log($"Settings not saved: {e.Message}");
+        }
     }
 
     protected override void Dispose(bool disposing)
@@ -96,6 +120,8 @@ internal sealed class TrayApp : ApplicationContext
         {
             NetworkChange.NetworkAddressChanged -= OnNetworkChanged;
             timer.Dispose();
+            language.Dispose();
+            update.Dispose();
             icon.Visible = false;
             icon.Dispose();
             menu.Dispose();
@@ -114,7 +140,7 @@ internal sealed class TrayApp : ApplicationContext
         ui.Post(_ => Run(() => RefreshAsync(slow: false)), null);
 
     /// <summary>Runs a menu or timer action; an exception goes to the log instead of killing the tray.</summary>
-    private async void Run(Func<Task> action)
+    public async void Run(Func<Task> action)
     {
         try
         {
@@ -151,6 +177,11 @@ internal sealed class TrayApp : ApplicationContext
             }
 
             Apply(new TraySnapshot(protection, tunnel, exit, runet));
+            Run(() => language.RefreshAsync(now: false));
+            if (tunnel)
+            {
+                Run(update.RefreshAsync);
+            }
         }
         finally
         {
@@ -365,7 +396,7 @@ internal sealed class TrayApp : ApplicationContext
         item.Text = text ?? string.Empty;
     }
 
-    private void Notify(string title, string text, ToolTipIcon kind) => icon.ShowBalloonTip(10_000, title, text, kind);
+    public void Notify(string title, string text, ToolTipIcon kind) => icon.ShowBalloonTip(10_000, title, text, kind);
 
     private void CopyTaskLogTail()
     {
@@ -384,7 +415,7 @@ internal sealed class TrayApp : ApplicationContext
         }
     }
 
-    private void Log(string line)
+    public void Log(string line)
     {
         try
         {

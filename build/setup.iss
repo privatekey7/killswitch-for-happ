@@ -123,6 +123,8 @@ Type: files; Name: "{app}\killswitch\check-exit.settings.psd1"
 Type: filesandordirs; Name: "{commonappdata}\HappKillSwitch"
 ; The tray log of the user who uninstalls; other accounts keep theirs (a few KB).
 Type: files; Name: "{localappdata}\HappKillSwitch\tray.log*"
+Type: files; Name: "{localappdata}\HappKillSwitch\tray.json*"
+Type: filesandordirs; Name: "{localappdata}\HappKillSwitch\update"
 Type: dirifempty; Name: "{localappdata}\HappKillSwitch"
 Type: filesandordirs; Name: "{app}\runet"
 

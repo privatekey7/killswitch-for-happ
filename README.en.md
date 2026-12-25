@@ -151,8 +151,12 @@ Exit IP and country, what claude.ai and chatgpt.com see, DNS, WebRTC, IPv6, time
 | **Turn protection on** | Turns the protection on, no admin password needed |
 | **Turn protection off until restart…** | Pauses the protection until a restart. Asks for admin confirmation |
 | **Check for leaks** | Opens the leak report |
+| **Fix Chrome's language** | Removes `ru-RU` from Chrome's languages once Chrome is closed. Shown only when the shield finds such a profile |
+| **How to fix Chrome's language…** | Steps for a profile signed in to Google, where only a command in Chrome itself works |
+| **Always fix Chrome's language** | The shield fixes new profiles by itself, without asking |
 | **Open the Runet window** | A separate browser window with your home IP. Shown only when the [Runet window](#runet-window) is on |
 | **Open log** | The protection log: when it turned on, what it checked |
+| **Update to …** | Downloads the new version and installs it over the old one. Shown when there is a new version |
 | **Hide the icon (protection stays)** | Closes the icon. The protection keeps working |
 
 The tray menu is in Russian.
@@ -182,7 +186,7 @@ Shield menu → "Check for leaks". The report only looks and changes nothing; no
 
 <p align="center"><img src="docs/readme/ui-report.png" alt="Leak report"><br><sub>Leak report. The addresses are examples</sub></p>
 
-**Update.** A new version installs over the old one; nothing to remove first.
+**Update.** From version 0.4.0 on, the shield tells you about a new version: open the menu, click "Update to …" and confirm the Windows prompt. The protection stays on and your settings are kept. From an older version update by hand once: download the installer and run it; nothing to remove first.
 
 **Uninstall.** Windows Settings → Apps → Kill Switch for Happ → Uninstall. The protection rules go first, so the internet works without Happ again. Then the startup task, the icon, the files and the logs. If the rules cannot be removed, the uninstaller stops and touches nothing: otherwise the PC would be left with no internet and no program to bring it back.
 
@@ -233,7 +237,14 @@ No. Kill Switch for Happ lets only Happ's programs and its TUN tunnel reach the 
 <details>
 <summary><b>How do I remove ru-RU from Chrome when there is no Remove button?</b></summary>
 
-The leak report shows `languages: WARN` when Chrome's languages include a tag with a country, such as `ru-RU`. Plain Russian (`ru`) names no country and can stay. No button removes the regional variant: Chrome does not list it, and sync restores a hand-edited settings file. What works: in each profile open `chrome://settings/languages`, press F12, open Console and run `chrome.languageSettingsPrivate.disableLanguage('ru-RU')`. On the first paste Chrome asks you to type `allow pasting`. The change reaches your Google account too; Chrome's interface stays Russian. Checked on 19 December 2026.
+The leak report shows `languages: WARN` when Chrome's languages include a tag with a country, such as `ru-RU`. Chrome adds it to every new profile with a Russian interface. Plain Russian (`ru`) names no country and can stay.
+
+**A profile not signed in to Google.** Shield menu → "Fix Chrome's language", then close Chrome. The shield removes `ru-RU` and keeps a copy of the old settings next to them (`Preferences.killswitch-backup`). Checked on 25 December 2026 with Chrome 159: `ru-RU` does not come back after restarts.
+
+**A profile signed in to Google.** Sync undoes an edited file, so it takes a command in Chrome itself. Shield menu → "How to fix Chrome's language…" shows the steps. By hand: open `chrome://settings/languages`, press F12, open Console and run `chrome.languageSettingsPrivate.disableLanguage('ru-RU')`. On the first paste Chrome asks you to type `allow pasting`. The change reaches your Google account too. Checked on 19 December 2026.
+
+Chrome's interface stays Russian either way. The shield does not change Edge's languages; only the report shows them.
+
 </details>
 
 <details>
@@ -276,6 +287,7 @@ Russian banks, government services and shops often refuse a foreign IP. The Rune
 - The program collects nothing and sends nothing anywhere. No accounts, no telemetry.
 - Every 10 seconds the tray icon checks the tunnel (`www.gstatic.com/generate_204`), and every 5 minutes the exit address (`1.1.1.1/cdn-cgi/trace`, Cloudflare).
 - If the Runet window is installed, the icon checks it every 5 minutes too, from your home address: `1.1.1.1`, `cloudflare.com` and `ya.ru`. While the window does not answer, every 30 seconds.
+- Once a day the icon asks `github.com` whether there is a new version. It downloads the installer only after your click and checks its SHA-256 against the published one.
 - The leak report talks only to the services it checks: Cloudflare (`1.1.1.1`, `stun.cloudflare.com`, the trace pages of claude.ai and chatgpt.com), `whoami.akamai.net` and `o-o.myaddr.l.google.com` (who your DNS is), `ipinfo.io` (country of an IP).
 
 ### Where things are
@@ -285,6 +297,7 @@ Russian banks, government services and shops often refuse a foreign IP. The Rune
 | `C:\Program Files\HappKillSwitch\killswitch\` | The program. Only an administrator can change it |
 | `C:\ProgramData\HappKillSwitch\killswitch.log` | Protection log |
 | `%LOCALAPPDATA%\HappKillSwitch\tray.log` | Tray icon log |
+| `%LOCALAPPDATA%\HappKillSwitch\tray.json` | Tray icon settings |
 | `C:\Program Files\HappKillSwitch\runet\` | Runet window proxy (`127.0.0.1:10818`), when it is on. Its log: `C:\ProgramData\HappKillSwitch\runet.log` |
 | `%LOCALAPPDATA%\HappKillSwitch\runet-browser\` | Bookmarks and sign-ins of the Runet window. The uninstaller asks whether to delete them |
 | Task Scheduler → "Kill Switch for Happ" | Turns the protection on at startup and logon |
