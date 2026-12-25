@@ -242,6 +242,18 @@ Describe 'Get-RegionSubtag' {
     }
 }
 
+Describe 'Get-PreferencesLanguage' {
+    It 'reads <Expected> from <Text>' -ForEach @(
+        @{ Text = '{"intl":{"selected_languages":"ru-RU,ru,en-US,en"}}'; Expected = 'ru-RU,ru,en-US,en' }   # a new profile
+        @{ Text = '{"intl":{"accept_languages":"ru,en","selected_languages":"ru-RU,ru"}}'; Expected = 'ru-RU,ru' }
+        @{ Text = '{"intl":{"accept_languages":"ru,en"}}'; Expected = 'ru,en' }
+        @{ Text = '{"account_values":{"intl":{"selected_languages":"ru-RU"}},"intl":{"selected_languages":"ru"}}'; Expected = 'ru' }
+        @{ Text = '{}'; Expected = '' }
+    ) {
+        Get-PreferencesLanguage $Text | Should -Be $Expected
+    }
+}
+
 Describe 'Get-LanguageResult' {
     It 'warns when a profile names a blocked country and lists the tag' {
         $languages = [ordered]@{ 'Chrome/Default' = 'ru,en,en-US,ru-RU'; 'Chrome/Profile 9' = 'ru-RU,ru,en-US,en' }

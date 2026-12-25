@@ -288,12 +288,12 @@ function Get-RegionSubtag {
     ''
 }
 
-# $Languages: "Chrome/Default" -> "ru,en,en-US,ru-RU" (the profile's accept_languages).
+# $Languages: "Chrome/Default" -> "ru,en,en-US,ru-RU" (what the profile sends to sites).
 function Get-LanguageResult {
     [CmdletBinding()]
     param([System.Collections.IDictionary]$Languages, [string[]]$BlockedCountry)
     if (-not $Languages -or $Languages.Count -eq 0) {
-        return New-CheckResult -Check 'languages' -Status 'UNKNOWN' -Detail 'no Chrome or Edge profile with its own language list'
+        return New-CheckResult -Check 'languages' -Status 'UNKNOWN' -Detail 'no Chrome or Edge profile found'
     }
     $profiles = @()
     $countryTags = @()
@@ -378,7 +378,21 @@ function Get-ExitCodeForResult {
 
 # ---------- probes (network and system) ----------
 
-# accept_languages of every Chrome and Edge profile that has its own list. Read with a
+# The list a profile sends. selected_languages leads: the browser rewrites accept_languages from it,
+# and a profile whose languages nobody changed has only selected_languages. The last match is the
+# profile's own; an earlier one is the copy from the Google account.
+function Get-PreferencesLanguage {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([string]$Text)
+    foreach ($key in 'selected_languages', 'accept_languages') {
+        $found = [regex]::Matches($Text, "`"$key`":`"([^`"]+)`"")
+        if ($found.Count) { return $found[$found.Count - 1].Groups[1].Value }
+    }
+    ''
+}
+
+# Languages of every Chrome and Edge profile. Read with a
 # regex: Preferences can be large, and ConvertFrom-Json in PowerShell 5.1 caps input size.
 function Get-BrowserLanguageList {
     [CmdletBinding()]
@@ -391,8 +405,8 @@ function Get-BrowserLanguageList {
         foreach ($profileDir in Get-ChildItem $root -Directory | Where-Object { $SkippedBrowserProfiles -notcontains $_.Name }) {
             $preferences = Join-Path $profileDir.FullName 'Preferences'
             if (-not (Test-Path $preferences)) { continue }
-            $match = [regex]::Match((Get-Content $preferences -Raw), '"accept_languages":"([^"]+)"')
-            if ($match.Success) { $languages["$browser/$($profileDir.Name)"] = $match.Groups[1].Value }
+            $list = Get-PreferencesLanguage (Get-Content $preferences -Raw)
+            if ($list) { $languages["$browser/$($profileDir.Name)"] = $list }
         }
     }
     $languages
